@@ -9,6 +9,8 @@ import {
   getIngestStats,
   getOutputStatus,
   getTelemetry,
+  getPhysicsState,
+  setPhysicsScenario,
   pjmTwin,
   postWp500Ingest,
   recordIngestResult,
@@ -121,6 +123,9 @@ const server = http.createServer(async (req, res) => {
       wp500EnvTokenSet: Boolean(process.env.AIC_INGEST_TOKEN),
     });
   }
+
+  const physicsMatch=/^\/api\/physics\/(solar|metro)$/.exec(url.pathname);
+  if(physicsMatch){try{if(req.method==='GET')return json(res,200,getPhysicsState(physicsMatch[1]));if(req.method==='POST'){const body=await readJson(req);return json(res,200,setPhysicsScenario(physicsMatch[1],String(body.scenario||'')))}}catch(e){return json(res,400,{error:e.message})}}
 
   // PJM Calibrated Twin endpoints (v1 + Tier 2 additive fields)
   if (url.pathname === '/api/pjm/twin' && req.method === 'GET') {

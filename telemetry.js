@@ -4,6 +4,7 @@ import https from 'node:https';
 import crypto from 'node:crypto';
 import { PjmCalibratedTwin } from './pjmTwin.js';
 import { TwinRegisterDb } from './registerDb.js';
+import { physicsTwins } from './physicsTwins.js';
 
 const ids = ['pjm', 'solar', 'metro'];
 const output = new Map();
@@ -18,6 +19,10 @@ export const registerDb = new TwinRegisterDb();
 export const pjmTwin = new PjmCalibratedTwin(null, {
   onRow: (entry, meta) => registerDb.logGeneratedRow(entry, meta),
 });
+for(const twin of Object.values(physicsTwins))twin.step();
+setInterval(()=>{for(const twin of Object.values(physicsTwins))twin.step()},1000);
+export function getPhysicsState(id){return physicsTwins[id]?.latest||null}
+export function setPhysicsScenario(id,scenario){const twin=physicsTwins[id];if(!twin)throw Error('No physics twin for this instrument');twin.setScenario(scenario);return twin.step()}
 
 // Lane A bounded ring buffer for paired Prediction-vs-Actual logging (never stores tokens!)
 const MAX_INGEST_LOG = 10000;
@@ -319,6 +324,10 @@ function sample(id, config) {
       zones: pt.zones,
       fuel_mix: pt.fuel_mix,
       reserve_margin_mw: pt.reserve_margin_mw,
+      grid_frequency_hz: pt.grid_frequency_hz,
+      generation_mw: pt.generation_mw,
+      power_imbalance_mw: pt.power_imbalance_mw,
+      max_frequency_deviation_hz: pt.max_frequency_deviation_hz,
       alarms: pt.alarms,
       sequence: pt.sequence,
       source: pjmTwin.isV2 ? 'calibrated twin v2 (weather)' : 'calibrated twin v1',
@@ -327,6 +336,13 @@ function sample(id, config) {
     };
     config.latest = event;
     return event;
+  }
+
+  if ((id === 'solar' || id === 'metro') && !config.values?.length) {
+    const state=physicsTwins[id].latest;
+    const parameter=state.channels[config.parameter]!=null?config.parameter:(id==='solar'?'AC power':'Reservoirs');
+    const event={instrument:id,parameter,value:state.channels[parameter],unit:state.units[parameter],timestamp:state.timestamp,sequence:config.index++,source:'engineering simulation · assumed equipment ratings',scenario:state.scenario,operating_state:state.operating_state,channels:state.channels,units:state.units,simulated_time:id==='solar'?state.simulated_hour:state.simulated_minute};
+    config.latest=event;return event;
   }
 
   const i = config.index++;
@@ -444,6 +460,7 @@ export function configureOutput(id, body) {
   if (useCalibratedTwin && body.scenario) {
     pjmTwin.setScenario(body.scenario);
   }
+  if((id==='solar'||id==='metro')&&body.scenario)setPhysicsScenario(id,body.scenario);
   const config = {
     protocol: body.protocol,
     values,

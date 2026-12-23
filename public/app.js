@@ -46,7 +46,7 @@ const catalog = {
     unit: 'kW',
     base: 650,
     amplitude: 420,
-    parameters: ['Generation', 'Temperature', 'Irradiance', 'Humidity', 'Wind speed'],
+    parameters: ['AC power', 'DC power', 'Irradiance', 'Ambient temperature', 'Cell temperature', 'Inverter efficiency', 'Energy'],
     sensors: ['Inverter', 'Irradiance', 'Temperature'],
     scenarios: [
       { id: 'clear', name: 'Clear sky' },
@@ -66,7 +66,7 @@ const catalog = {
     unit: 'bar',
     base: 8,
     amplitude: 1.4,
-    parameters: ['Pressure', 'Temperature', 'Motor current', 'Oil level', 'Failure'],
+    parameters: ['Reservoirs', 'TP3', 'Motor_current', 'Oil_temperature', 'Flowmeter', 'COMP', 'Leak flow'],
     sensors: ['Air pressure', 'Motor current', 'Oil temp'],
     scenarios: [
       { id: 'normal', name: 'Normal operation' },
@@ -90,6 +90,8 @@ const state = {
   selectedColumn: null,
   columns: [],
   model: null,
+  physicsHistory: [],
+  physicsSnapshot: null,
   injectedScenario: null,
   // Tier 2 PJM Ops state
   pjmTab: 'l1', // 'l1' | 'l2' | 'l3' | 'l4' | 'l5'
@@ -230,6 +232,8 @@ function pjmRenderL1(s, ing) {
         <div class="panel-head"><h3>PJM East grid schematic (ISA-101)</h3><span class="panel-note">${load >= ALERT_LINE_MW ? 'CRITICAL' : load >= WARN_LINE_MW ? 'HIGH' : 'NORMAL'}</span></div>
         <div class="twin-stage pjm-iso-stage"><span class="twin-object pjm-iso-obj">${instrumentGraphic('pjm', load, { reserveMw: resMargin })}</span></div>
         <div class="twin-caption">Generation → Substation → Transmission → Load Center · slate normal, amber ≥48k, red ≥55k MW.</div>
+        <div class="physics-signals" style="margin-top:12px"><div><small>GRID FREQUENCY</small><b>${fmt(latest.grid_frequency_hz,3)} Hz</b></div><div><small>GENERATION</small><b>${fmt(latest.generation_mw)} MW</b></div><div><small>POWER IMBALANCE</small><b>${fmt(latest.power_imbalance_mw)} MW</b></div><div><small>MAX |Δf| IN HOUR</small><b>${fmt(latest.max_frequency_deviation_hz,3)} Hz</b></div></div>
+        <p class="notice">Aggregate swing-equation response with assumed inertia, droop and governor lag. Grid topology and equipment ratings are not in PJME.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>Quick weather scenarios</h3><span class="panel-note">CAUSAL CDD/HDD</span></div>
@@ -781,6 +785,7 @@ function timeColumn(data) {
 }
 function series() {
   const x = catalog[state.id];
+  if(!state.data && state.physicsHistory.length && (state.id==='solar'||state.id==='metro'))return state.physicsHistory.map((r,i)=>({time:i,value:Number(r.channels[state.parameter])})).filter(p=>Number.isFinite(p.value));
   if (state.data && state.selectedColumn) {
     const t = timeColumn(state.data);
     return state.data.rows
@@ -791,6 +796,7 @@ function series() {
   return generate(x).slice(-Math.max(48, state.range));
 }
 function scenarioFactor() {
+  if(state.id==='solar'||state.id==='metro')return 1;
   const index = catalog[state.id].scenarios.findIndex(s => s.name === state.injectedScenario);
   return [1, 1.17, 0.82, 1.32][index] || 1;
 }
@@ -827,17 +833,18 @@ function renderLegacy() {
     </aside>
     <section class="workspace-main">
       <div class="breadcrumbs">INSTRUMENTS &nbsp; / &nbsp; <span>${x.name.toUpperCase()}</span></div>
-      <div class="work-title"><div><h1>${x.name}</h1><p>${x.description}</p></div><span class="status-pill ${state.mode === 'demo' ? 'demo' : ''}">${state.mode === 'demo' ? '● DEMO DATA' : '● MEASURED DATA'}</span></div>
+      <div class="work-title"><div><h1>${x.name}</h1><p>${x.description}</p></div><span class="status-pill ${state.mode === 'demo' ? 'demo' : ''}">${state.mode === 'demo' ? '● ENGINEERING SIMULATION' : '● MEASURED DATA'}</span></div>
       <div class="metrics">
-        <div class="metric"><div class="metric-label">CURRENT VALUE</div><div class="metric-value">${fmt(current)}</div><div class="metric-sub">${state.data ? esc(state.parameter) : x.unit}</div></div>
+        <div class="metric"><div class="metric-label">CURRENT VALUE</div><div class="metric-value">${fmt(current)}</div><div class="metric-sub">${state.data ? esc(state.parameter) : esc(state.physicsSnapshot?.units?.[state.parameter]||x.unit)}</div></div>
         <div class="metric"><div class="metric-label">PERIOD AVERAGE</div><div class="metric-value">${fmt(mean)}</div><div class="metric-sub">Selected window</div></div>
         <div class="metric"><div class="metric-label">${state.model ? 'NEXT POINT FORECAST' : 'PERIOD PEAK'}</div><div class="metric-value">${fmt(state.model ? state.model.forecast * scenarioFactor() : peak)}</div><div class="metric-sub">${state.model ? `Holdout MAE ${fmt(state.model.mae)}` : 'Observed maximum'}</div></div>
         <div class="metric"><div class="metric-label">MODEL STATE</div><div class="metric-value" style="font-size:16px;margin-top:12px">${esc(state.injectedScenario || 'Baseline')}</div><div class="metric-sub">${state.injectedScenario ? 'Scenario injected' : 'Awaiting scenario injection'}</div></div>
       </div>
       <div class="main-grid">
-        <div class="panel chart-panel"><div class="panel-head"><div><h3>${esc(state.parameter)} telemetry</h3><div class="panel-note">${state.mode === 'demo' ? 'Illustrative series' : 'Contiguous measured slice'}</div></div><div class="chart-controls">${[48, 96, 240].map(n => `<button data-range="${n}" class="${state.range === n ? 'active' : ''}">${n === 240 ? 'ALL' : n + ' PT'}</button>`).join('')}</div></div><div class="chart-wrap"><canvas id="chart"></canvas></div></div>
+        <div class="panel chart-panel"><div class="panel-head"><div><h3>${esc(state.parameter)} telemetry</h3><div class="panel-note">${state.mode === 'demo' ? `Engineering simulation · ${esc(state.physicsSnapshot?.operating_state||'starting')} · 1 sec = ${state.id==='solar'?'5':'1'} sim min` : 'Measured data replay'}</div></div><div class="chart-controls">${[48, 96, 240].map(n => `<button data-range="${n}" class="${state.range === n ? 'active' : ''}">${n === 240 ? 'ALL' : n + ' PT'}</button>`).join('')}</div></div><div class="chart-wrap"><canvas id="chart"></canvas></div></div>
         <div class="panel"><div class="panel-head"><h3>Instrument diagram</h3><span class="panel-note">SENSOR MAP</span></div><div class="twin-stage"><span class="twin-object">${instrumentGraphic(state.id)}</span></div></div>
         <div class="panel"><div class="panel-head"><h3>Model scenarios</h3><span class="panel-note">${x.scenarios.length} AVAILABLE</span></div><div class="scenario-list">${x.scenarios.map(s => `<button class="scenario ${s.name === state.scenario ? 'active' : ''}" data-scenario="${esc(s.name)}"><span>${esc(s.name)}</span><small>${s.name === state.injectedScenario ? 'INJECTED' : s.name === state.scenario ? 'SELECTED' : 'SELECT →'}</small></button>`).join('')}</div><button class="activate inject" id="inject-scenario">INJECT SCENARIO →</button></div>
+        <div class="panel chart-panel"><div class="panel-head"><h3>Physics & operating signals</h3><span class="panel-note">ASSUMED EQUIPMENT RATINGS · CALIBRATION PENDING</span></div><div class="physics-signals">${Object.entries(state.physicsSnapshot?.channels||{}).map(([k,v])=>`<div><small>${esc(k)}</small><b>${fmt(v)} ${esc(state.physicsSnapshot?.units?.[k]||'')}</b></div>`).join('')}</div><p class="notice">${state.id==='solar'?'Cell heat balance → temperature-corrected DC power → inverter efficiency and AC clipping.':'Receiver mass balance → load/unload pressure control → motor current and oil thermal response.'}</p></div>
       </div>
     </section>
     <aside class="side right">
@@ -851,7 +858,7 @@ function renderLegacy() {
   document.querySelector('#back').onclick = landing;
   document.querySelectorAll('[data-param]').forEach(b => (b.onclick = () => { state.parameter = b.dataset.param; state.selectedColumn = state.data ? state.parameter : null; fitModel(); renderLegacy(); }));
   document.querySelectorAll('[data-scenario]').forEach(b => (b.onclick = () => { state.scenario = b.dataset.scenario; renderLegacy(); }));
-  document.querySelector('#inject-scenario').onclick = () => { state.injectedScenario = state.scenario; if (state.active) syncOutput(true); renderLegacy(); };
+  document.querySelector('#inject-scenario').onclick = async () => { try { const scenario=catalog[state.id].scenarios.find(s=>s.name===state.scenario);const r=await fetch(`/api/physics/${state.id}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({scenario:scenario.id})});if(!r.ok)throw Error('Scenario injection failed');state.injectedScenario=state.scenario;state.physicsSnapshot=await r.json();state.physicsHistory.push(state.physicsSnapshot);if(state.active)await syncOutput(true);renderLegacy();}catch(e){toast(e.message)} };
   document.querySelectorAll('[data-range]').forEach(b => (b.onclick = () => { state.range = Number(b.dataset.range); renderLegacy(); }));
   document.querySelector('#protocol').onchange = e => { if (state.active) syncOutput(false); state.protocol = e.target.value; state.active = false; renderLegacy(); };
   document.querySelector('#activate').onclick = async () => { try { await syncOutput(!state.active); state.active = !state.active; renderLegacy(); } catch (e) { toast(e.message); } };
@@ -928,7 +935,7 @@ async function syncOutput(active) {
     mode: state.mode,
     parameter: state.parameter,
     unit: state.data ? 'source units' : catalog[state.id].unit,
-    scenario: state.id === 'pjm' ? (state.pjmSummary?.active_scenario?.id || scenObj?.id || 'normal') : state.injectedScenario,
+    scenario: state.id === 'pjm' ? (state.pjmSummary?.active_scenario?.id || scenObj?.id || 'normal') : scenObj?.id,
     scenarioIndex: catalog[state.id].scenarios.findIndex(s => s.name === state.injectedScenario),
     values: state.data ? series().map(p => p.value) : [],
     deviceUrl: state.wp500Url,
@@ -970,6 +977,8 @@ function parseCsv(text, maxRows = 3000) {
 }
 function fitModel() {
   state.model = null;
+  state.physicsHistory=[];
+  state.physicsSnapshot=null;
   if (!state.data || !state.selectedColumn) return;
   const y = series().map(p => p.value);
   if (y.length < 20) return;
@@ -1082,6 +1091,7 @@ async function openTwin(id) {
       if (state.active && state.id === 'pjm') refreshPjm();
     }, 1500);
   }
+  else {const poll=async()=>{if(state.id!==id)return;try{const r=await fetch(`/api/physics/${id}`,{cache:'no-store'});if(!r.ok)return;const snapshot=await r.json();if(state.physicsSnapshot?.timestamp===snapshot.timestamp)return;state.physicsSnapshot=snapshot;state.physicsHistory.push(snapshot);if(state.physicsHistory.length>240)state.physicsHistory.shift();if(state.mode==='demo')renderLegacy()}catch(e){}};await poll();state.pollTimer=setInterval(poll,1000)}
 }
 
 window.addEventListener('resize', () => {

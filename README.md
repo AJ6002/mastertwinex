@@ -1,5 +1,7 @@
 # Master Twinex
 
+See [PHYSICS.md](PHYSICS.md) for the equations, assumptions, source datasets, and calibration gaps across all three twins.
+
 Digital twin studio for three industrial/energy datasets:
 - **PJM East Grid (Tier 2)** — Weather-driven structural twin calibrated on all `145,391` contiguous hourly rows (`2002-01-01` → `2018-08-03`) joined with **Open-Meteo ERA5** hourly weather (`PHL`, `EWR`, `DCA`). Includes 8 Mid-Atlantic proxy zones, merit-order fuel-mix dispatch proxy, **ISA-101 / ISA-18.2** 4-level operations console (`L1`–`L4`), **L5 persistent SQLite generated-data register & CSV/JSONL export**, and **WP500 HTTP Ingest** output with paired Prediction-vs-Actual logging and rolling MAE.
 - **Solar Array Twin** — Solar generation and weather (CSV upload).

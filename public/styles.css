@@ -54,3 +54,4 @@
 .pjm-iso-obj .pjm-iso-svg{width:100%;height:100%;max-height:248px}
 .pjm-power-flow{stroke-dasharray:5 9;animation:pjm-flow 1.4s linear infinite}
 @keyframes pjm-flow{to{stroke-dashoffset:-28}}
+.physics-signals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.physics-signals div{background:#142a39;border:1px solid #294557;border-radius:6px;padding:11px;min-width:0}.physics-signals small{display:block;color:#8ba6b7;font-size:10px;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.physics-signals b{font:600 15px 'Space Grotesk';color:#d8eee9}@media(max-width:700px){.physics-signals{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -1,0 +1,20 @@
+// Engineering simulation defaults. These are explicit assumptions until plant
+// nameplate ratings, receiver volume and compressor curves are calibrated.
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const round=(x,n=3)=>Number(x.toFixed(n));
+
+export class SolarPhysicsTwin {
+  constructor(spec={}){this.spec={dcRatedKw:1200,acRatedKw:1000,gammaPerC:-0.004,alpha:0.9,moduleEfficiency:0.18,heatTransferWm2K:29,inverterEfficiency:0.965,ambientC:28,...spec};this.reset()}
+  reset(){this.stepNumber=0;this.cellC=this.spec.ambientC;this.energyKwh=0;this.latest=null;this.scenario='clear'}
+  setScenario(s){this.scenario=s||'clear'}
+  step(){const s=this.spec,k=this.stepNumber++,hour=(7+k/12)%24,daylight=Math.max(0,Math.sin(Math.PI*(hour-6)/12));const clearIrr=950*daylight;const cloud=this.scenario==='cloud'?0.55:0;const irradiance=clearIrr*(1-cloud);const ambient=s.ambientC+(this.scenario==='temp'?12:0)+3*Math.sin((hour-8)*Math.PI/12);const equilibrium=ambient+irradiance*s.alpha*(1-s.moduleEfficiency)/s.heatTransferWm2K;this.cellC+=(equilibrium-this.cellC)*(1-Math.exp(-5/12));const dc=s.dcRatedKw*(irradiance/1000)*(1+s.gammaPerC*(this.cellC-25));const ac=clamp(dc*s.inverterEfficiency*(this.scenario==='loss'?0.55:1),0,s.acRatedKw);this.energyKwh+=ac/12;return this.latest={timestamp:new Date().toISOString(),simulated_hour:round(hour,2),scenario:this.scenario,channels:{'AC power':round(ac),'DC power':round(Math.max(0,dc)),'Irradiance':round(irradiance,1),'Ambient temperature':round(ambient,2),'Cell temperature':round(this.cellC,2),'Inverter efficiency':round(ac/Math.max(dc,0.001),4),'Energy':round(this.energyKwh,2)},units:{'AC power':'kW','DC power':'kW','Irradiance':'W/m²','Ambient temperature':'°C','Cell temperature':'°C','Inverter efficiency':'ratio','Energy':'kWh'},operating_state:irradiance<20?'NIGHT':ac>=s.acRatedKw?'CLIPPED':this.scenario==='loss'?'INVERTER DERATED':'GENERATING',assumptions:s}}
+}
+
+export class CompressorPhysicsTwin {
+  constructor(spec={}){this.spec={receiverM3:1.5,cutInBar:8.2,cutOutBar:9.8,reliefBar:10.2,capacityM3Min:0.75,demandM3Min:0.32,leakM3Min:0.02,ambientC:25,motorEfficiency:0.88,powerFactor:0.85,lineVoltageV:400,...spec};this.reset()}
+  reset(){this.stepNumber=0;this.pressureBar=9.2;this.oilC=38;this.running=false;this.latest=null;this.scenario='normal'}
+  setScenario(s){this.scenario=s||'normal'}
+  step(){const s=this.spec,k=this.stepNumber++;if(this.pressureBar<=s.cutInBar)this.running=true;if(this.pressureBar>=s.cutOutBar)this.running=false;const capacity=this.running?s.capacityM3Min*(this.scenario==='fault'?0.45:1):0;const demand=s.demandM3Min*(1+0.18*Math.sin(k/17));const leak=s.leakM3Min+(this.scenario==='leak'?0.28:0);const relief=this.pressureBar>=s.reliefBar?Math.max(0,capacity):0;const netFlow=capacity-demand-leak-relief;this.pressureBar=clamp(this.pressureBar+1.01325*netFlow/s.receiverM3,0,s.reliefBar);const ratio=(this.pressureBar+1.01325)/1.01325;const gamma=1.4,rAir=287,tempK=s.ambientC+273.15,flowKgS=capacity*1.2/60;const shaftW=flowKgS*gamma/(gamma-1)*rAir*tempK*(Math.pow(ratio,(gamma-1)/gamma)-1)/s.motorEfficiency;const current=this.running?shaftW/(Math.sqrt(3)*s.lineVoltageV*s.powerFactor):0;const heating=this.running?0.18+(this.scenario==='heat'?0.32:0):0;this.oilC+=(s.ambientC-this.oilC)*0.018+heating;const alarm=this.pressureBar<7.2?'LOW PRESSURE':this.oilC>85?'HIGH OIL TEMPERATURE':this.pressureBar>=s.reliefBar?'RELIEF OPEN':'NORMAL';return this.latest={timestamp:new Date().toISOString(),simulated_minute:k,scenario:this.scenario,channels:{'Reservoirs':round(this.pressureBar,2),'TP3':round(Math.max(0,this.pressureBar-0.18),2),'Motor_current':round(current,2),'Oil_temperature':round(this.oilC,2),'Flowmeter':round(capacity*60,2),'COMP':this.running?1:0,'Leak flow':round(leak*60,2)},units:{'Reservoirs':'bar(g)','TP3':'bar(g)','Motor_current':'A','Oil_temperature':'°C','Flowmeter':'m³/h','COMP':'on/off','Leak flow':'m³/h'},operating_state:alarm==='NORMAL'?(this.running?'COMPRESSOR LOADED':'COMPRESSOR IDLE'):alarm,assumptions:s}}
+}
+
+export const physicsTwins={solar:new SolarPhysicsTwin(),metro:new CompressorPhysicsTwin()};

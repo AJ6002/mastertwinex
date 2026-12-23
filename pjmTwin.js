@@ -440,6 +440,8 @@ class PjmCalibratedTwin {
       this.history.push(entry);
       this._emitRow(entry, 'seed');
     }
+    this.gridFrequencyHz=60;
+    this.gridGenerationMw=this.history.at(-1)?.load_mw||this.model.stats.mean;
   }
 
   setScenario(idOrName) {
@@ -516,6 +518,18 @@ class PjmCalibratedTwin {
     const dispatch = this.computeFuelMix(loadMw, weather);
 
     const prev = this.history.at(-1) || null;
+    // Single-area swing equation with assumed inertia, droop and governor lag.
+    // The PJME dataset has demand only; this is an aggregate response proxy.
+    const priorLoad=prev?.load_mw||loadMw;
+    let maxFrequencyDeviation=0;
+    for(let second=1;second<=3600;second++){
+      const demand=scen?.id==='grid_drop'?loadMw:priorLoad+(loadMw-priorLoad)*second/3600;
+      const command=demand+2000*(60-this.gridFrequencyHz);
+      this.gridGenerationMw+=(command-this.gridGenerationMw)/45;
+      const imbalance=this.gridGenerationMw-demand;
+      this.gridFrequencyHz=clamp(this.gridFrequencyHz+60/(2*5)*(imbalance/60000-1.0*(this.gridFrequencyHz-60)/60),57,63);
+      maxFrequencyDeviation=Math.max(maxFrequencyDeviation,Math.abs(this.gridFrequencyHz-60));
+    }
     const entry = {
       timestamp_utc: toIsoSeconds(this.cursor),
       asset_id: this.model.asset_id,
@@ -533,6 +547,10 @@ class PjmCalibratedTwin {
       fuel_mix: dispatch.mix,
       total_avail_cap_mw: dispatch.total_avail_cap_mw,
       reserve_margin_mw: dispatch.reserve_margin_mw,
+      grid_frequency_hz: round(this.gridFrequencyHz,3),
+      generation_mw: round(this.gridGenerationMw,2),
+      power_imbalance_mw: round(this.gridGenerationMw-loadMw,2),
+      max_frequency_deviation_hz: round(maxFrequencyDeviation,3),
       sequence: this.sequence++,
     };
     entry.alarms = this.evaluateAlarms(entry, prev);
