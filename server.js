@@ -12,6 +12,8 @@ import {
   getPhysicsState,
   setPhysicsScenario,
   pjmTwin,
+  espTwin,
+  srpTwin,
   postWp500Ingest,
   recordIngestResult,
   registerDb,
@@ -125,7 +127,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   const physicsMatch=/^\/api\/physics\/(solar|metro)$/.exec(url.pathname);
-  if(physicsMatch){try{if(req.method==='GET')return json(res,200,getPhysicsState(physicsMatch[1]));if(req.method==='POST'){const body=await readJson(req);return json(res,200,setPhysicsScenario(physicsMatch[1],String(body.scenario||'')))}}catch(e){return json(res,400,{error:e.message})}}
+  if(physicsMatch){try{if(req.method==='GET')return json(res,200,getPhysicsState(physicsMatch[1]));if(req.method==='POST'){const body=await readJson(req);return json(res,200,setPhysicsScenario(physicsMatch[1],String(body.scenario||''),body.plant))}}catch(e){return json(res,400,{error:e.message})}}
 
   // PJM Calibrated Twin endpoints (v1 + Tier 2 additive fields)
   if (url.pathname === '/api/pjm/twin' && req.method === 'GET') {
@@ -274,7 +276,166 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  const outputMatch = /^\/api\/output\/(pjm|solar|metro)$/.exec(url.pathname);
+  // ============================================================================
+  // ESP Multi-Asset Digital Twin endpoints
+  // ============================================================================
+  if (url.pathname === '/api/esp/status' && req.method === 'GET') {
+    return json(res, 200, espTwin.getStatus());
+  }
+  if (url.pathname === '/api/esp/events' && req.method === 'GET') {
+    const wellId = url.searchParams.get('well_id');
+    const rows = wellId ? espTwin.eventLog.filter(e => e.well_id === wellId) : espTwin.eventLog;
+    return json(res, 200, { rows: rows.slice(0, 40) });
+  }
+  if (url.pathname === '/api/esp/assets' && req.method === 'POST') {
+    try {
+      return json(res, 201, espTwin.addAsset(await readJson(req)));
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+  }
+  const espAutoMatch = /^\/api\/esp\/auto\/(true|false)$/.exec(url.pathname);
+  if (espAutoMatch && req.method === 'POST') {
+    espTwin.autoEnabled = espAutoMatch[1] === 'true';
+    return json(res, 200, { auto_enabled: espTwin.autoEnabled });
+  }
+  const espAssetDel = /^\/api\/esp\/assets\/([^/]+)$/.exec(url.pathname);
+  if (espAssetDel && req.method === 'DELETE') {
+    try {
+      return json(res, 200, espTwin.deleteAsset(decodeURIComponent(espAssetDel[1])));
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+  }
+  const espWellMatch = /^\/api\/esp\/wells\/([^/]+)(?:\/(detail|scenario|control|equipment|engineering|behavior))?$/.exec(url.pathname);
+  if (espWellMatch) {
+    const wellId = decodeURIComponent(espWellMatch[1]);
+    const sub = espWellMatch[2] || 'detail';
+    try {
+      const w = espTwin.getWell(wellId);
+      if (!w || w.asset.well_id !== wellId) return json(res, 404, { error: `Unknown ESP well: ${wellId}` });
+      if (sub === 'detail' && req.method === 'GET') {
+        return json(res, 200, espTwin.getWellDetail(wellId));
+      }
+      if (sub === 'scenario' && req.method === 'POST') {
+        const b = await readJson(req);
+        w.startScenario(String(b.scenario || 'normal'), Number(b.duration_s || 180), Number(b.severity || 1), 'manual');
+        w.step(1.0);
+        return json(res, 200, espTwin.getWellDetail(wellId));
+      }
+      if (sub === 'scenario' && req.method === 'DELETE') {
+        w.clearScenario();
+        w.step(1.0);
+        return json(res, 200, espTwin.getWellDetail(wellId));
+      }
+      if (sub === 'control' && req.method === 'POST') {
+        const b = await readJson(req);
+        if (b.action === 'stop') w.stop();
+        else if (b.action === 'restart') w.restart();
+        else if (b.action === 'clear_scenario') w.clearScenario();
+        else if (b.action === 'set_frequency') w.setFrequency(b.frequency_hz);
+        else if (b.action === 'set_model') w.setMakeModel(b.pump_model, espTwin.profilesByModel, b.vsd_model);
+        else throw Error(`Unsupported action: ${b.action}`);
+        w.step(1.0);
+        return json(res, 200, espTwin.getWellDetail(wellId));
+      }
+      if (sub === 'equipment') {
+        if (req.method === 'GET') return json(res, 200, w.equipmentConfiguration());
+        if (req.method === 'PATCH') {
+          const cfg = w.updateEquipment(await readJson(req), espTwin.profilesByModel);
+          w.step(1.0);
+          return json(res, 200, { configuration: cfg, detail: espTwin.getWellDetail(wellId) });
+        }
+        if (req.method === 'DELETE') {
+          const cfg = w.resetEquipment();
+          w.step(1.0);
+          return json(res, 200, { configuration: cfg, detail: espTwin.getWellDetail(wellId) });
+        }
+      }
+      if (sub === 'engineering') {
+        if (req.method === 'GET') return json(res, 200, w.engineeringInputs());
+        if (req.method === 'PATCH') {
+          const inputs = w.updateEngineering(await readJson(req));
+          w.step(1.0);
+          return json(res, 200, { inputs, detail: espTwin.getWellDetail(wellId) });
+        }
+        if (req.method === 'DELETE') {
+          const inputs = w.resetEngineering();
+          w.step(1.0);
+          return json(res, 200, { inputs, detail: espTwin.getWellDetail(wellId) });
+        }
+      }
+      if (sub === 'behavior' && req.method === 'PATCH') {
+        const b = await readJson(req);
+        w.behaviorSettings = {
+          mode: b.mode || w.behaviorSettings.mode,
+          blend_strength: b.blend_strength != null ? Number(b.blend_strength) : w.behaviorSettings.blend_strength,
+          quality_mode: b.quality_mode || w.behaviorSettings.quality_mode,
+        };
+        w.step(1.0);
+        return json(res, 200, espTwin.getWellDetail(wellId));
+      }
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+  }
+
+  // ============================================================================
+  // SRP Multi-Asset Digital Twin endpoints
+  // ============================================================================
+  if (url.pathname === '/api/srp/fleet' && req.method === 'GET') {
+    return json(res, 200, srpTwin.getFleetOverview());
+  }
+  if (url.pathname === '/api/srp/references' && req.method === 'GET') {
+    return json(res, 200, { cards: srpTwin.echometerCards });
+  }
+  if (url.pathname === '/api/srp/events' && req.method === 'GET') {
+    return json(res, 200, { rows: srpTwin.eventLog.slice(0, 60) });
+  }
+  if (url.pathname === '/api/srp/commission' && req.method === 'POST') {
+    try {
+      return json(res, 201, srpTwin.commissionWell(await readJson(req)));
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+  }
+  if (url.pathname === '/api/srp/fleet/action' && req.method === 'POST') {
+    try {
+      const b = await readJson(req);
+      return json(res, 200, srpTwin.fleetAction(b.action, b.speed));
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+  }
+  const srpWellMatch = /^\/api\/srp\/wells\/([^/]+)(?:\/(detail|fault|control|config))?$/.exec(url.pathname);
+  if (srpWellMatch) {
+    const assetId = decodeURIComponent(srpWellMatch[1]);
+    const sub = srpWellMatch[2] || 'detail';
+    try {
+      const eng = srpTwin.getWell(assetId);
+      if (!eng || eng.well.asset_id !== assetId) return json(res, 404, { error: `Unknown SRP well: ${assetId}` });
+      if (sub === 'detail' && req.method === 'GET') {
+        return json(res, 200, srpTwin.getWellDetail(assetId));
+      }
+      if (sub === 'fault' && req.method === 'POST') {
+        return json(res, 200, srpTwin.injectFault(assetId, await readJson(req)));
+      }
+      if (sub === 'fault' && req.method === 'DELETE') {
+        return json(res, 200, srpTwin.injectFault(assetId, { kind: 'healthy', severity: 0 }));
+      }
+      if (sub === 'control' && req.method === 'POST') {
+        const b = await readJson(req);
+        return json(res, 200, srpTwin.controlWell(assetId, b.action, b));
+      }
+      if (sub === 'config' && req.method === 'PATCH') {
+        return json(res, 200, srpTwin.updateWellConfig(assetId, await readJson(req)));
+      }
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+  }
+
+  const outputMatch = /^\/api\/output\/(pjm|solar|metro|srp|esp)$/.exec(url.pathname);
   if (outputMatch) {
     const id = outputMatch[1];
     if (req.method === 'GET') return json(res, 200, getOutputStatus(id));
@@ -286,7 +447,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
   }
-  const telemetryMatch = /^\/api\/telemetry\/(pjm|solar|metro)$/.exec(url.pathname);
+  const telemetryMatch = /^\/api\/telemetry\/(pjm|solar|metro|srp|esp)$/.exec(url.pathname);
   if (telemetryMatch) {
     const value = getTelemetry(telemetryMatch[1]);
     return value

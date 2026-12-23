@@ -5,24 +5,28 @@ import crypto from 'node:crypto';
 import { PjmCalibratedTwin } from './pjmTwin.js';
 import { TwinRegisterDb } from './registerDb.js';
 import { physicsTwins } from './physicsTwins.js';
+import { espTwin } from './espTwin.js';
+import { srpTwin } from './srpTwin.js';
 
-const ids = ['pjm', 'solar', 'metro'];
+const ids = ['pjm', 'solar', 'metro', 'srp', 'esp'];
 const output = new Map();
 const tcpClients = new Set();
 const wsClients = new Map(ids.map(id => [id, new Set()]));
-const base = { pjm: 31000, solar: 650, metro: 8 };
-const amplitude = { pjm: 7000, solar: 420, metro: 1.4 };
-const units = { pjm: 'MW', solar: 'kW', metro: 'bar' };
+const base = { pjm: 31000, solar: 650, metro: 8, srp: 150, esp: 500 };
+const amplitude = { pjm: 7000, solar: 420, metro: 1.4, srp: 45, esp: 120 };
+const units = { pjm: 'MW', solar: 'kW', metro: 'bar', srp: 'lbf', esp: 'BPD' };
 const factors = [1, 1.17, 0.82, 1.32];
 
 export const registerDb = new TwinRegisterDb();
 export const pjmTwin = new PjmCalibratedTwin(null, {
   onRow: (entry, meta) => registerDb.logGeneratedRow(entry, meta),
 });
+export { espTwin, srpTwin };
 for(const twin of Object.values(physicsTwins))twin.step();
-setInterval(()=>{for(const twin of Object.values(physicsTwins))twin.step()},1000);
+setInterval(()=>{for(const twin of Object.values(physicsTwins))twin.step();espTwin.stepAll(1.0);},1000);
+setInterval(()=>{srpTwin.tick(0.2);},200);
 export function getPhysicsState(id){return physicsTwins[id]?.latest||null}
-export function setPhysicsScenario(id,scenario){const twin=physicsTwins[id];if(!twin)throw Error('No physics twin for this instrument');twin.setScenario(scenario);return twin.step()}
+export function setPhysicsScenario(id,scenario,plant){const twin=physicsTwins[id];if(!twin)throw Error('No physics twin for this instrument');if(id==='solar'&&plant!=null)twin.setPlant(plant);if(scenario)twin.setScenario(scenario);return twin.step()}
 
 // Lane A bounded ring buffer for paired Prediction-vs-Actual logging (never stores tokens!)
 const MAX_INGEST_LOG = 10000;
@@ -341,8 +345,56 @@ function sample(id, config) {
   if ((id === 'solar' || id === 'metro') && !config.values?.length) {
     const state=physicsTwins[id].latest;
     const parameter=state.channels[config.parameter]!=null?config.parameter:(id==='solar'?'AC power':'Reservoirs');
-    const event={instrument:id,parameter,value:state.channels[parameter],unit:state.units[parameter],timestamp:state.timestamp,sequence:config.index++,source:'engineering simulation · assumed equipment ratings',scenario:state.scenario,operating_state:state.operating_state,channels:state.channels,units:state.units,simulated_time:id==='solar'?state.simulated_hour:state.simulated_minute};
+    const event={instrument:id,parameter,value:state.channels[parameter],unit:state.units[parameter],timestamp:state.timestamp,sequence:config.index++,source:id==='solar'?'dataset-fitted engineering simulation':'engineering simulation · assumed equipment ratings',scenario:state.scenario,operating_state:state.operating_state,channels:state.channels,units:state.units,simulated_time:id==='solar'?state.simulated_hour:state.simulated_minute};
     config.latest=event;return event;
+  }
+
+  if (id === 'esp' && !config.values?.length) {
+    const t = espTwin.getTelemetrySample(config.wellId || null);
+    const param = config.parameter && t?.measurements?.[config.parameter] != null ? config.parameter : 'flow_bpd';
+    const event = {
+      instrument: 'esp',
+      well_id: t.well_id,
+      pump_model: t.pump_model,
+      manufacturer: t.manufacturer,
+      vsd_model: t.vsd_model,
+      parameter: param,
+      value: t.measurements?.[param] ?? 0,
+      unit: config.unit || 'BPD',
+      timestamp: t.timestamp,
+      sequence: config.index++,
+      operating_state: t.operating_state,
+      scenario: t.scenario,
+      alarms: t.alarms,
+      measurements: t.measurements,
+      vfm: t.vfm,
+      source: 'CCED calibrated multi-well ESP simulator',
+    };
+    config.latest = event;
+    return event;
+  }
+
+  if (id === 'srp' && !config.values?.length) {
+    const t = srpTwin.getTelemetrySample(config.wellId || null);
+    const param = config.parameter && t?.[config.parameter] != null ? config.parameter : 'polished_rod_load_lbf';
+    const event = {
+      instrument: 'srp',
+      asset_id: t.asset_id,
+      site_id: t.site_id,
+      pump_unit_model: t.pump_unit_model,
+      architecture: t.architecture,
+      parameter: param,
+      value: t?.[param] ?? 0,
+      unit: config.unit || 'lbf',
+      timestamp: t.timestamp,
+      sequence: config.index++,
+      drive_state: t.drive_state,
+      active_fault: t.active_fault,
+      ...t,
+      source: 'SRP 120-well forward rod-wave simulator',
+    };
+    config.latest = event;
+    return event;
   }
 
   const i = config.index++;
@@ -393,13 +445,17 @@ async function tick() {
     }
     if (config.protocol === 'MQTT') {
       publish(`mastertwinex/${id}/telemetry`, event);
+      if (id === 'esp' && event.well_id) publish(`mastertwinex/esp/${event.well_id}/telemetry`, event);
+      if (id === 'srp' && event.asset_id) publish(`mastertwinex/srp/${event.asset_id}/telemetry`, event);
     }
-    if (config.protocol === 'WP500 Ingest' && id === 'pjm') {
+    if (config.protocol === 'WP500 Ingest' && (id === 'pjm' || id === 'esp' || id === 'srp')) {
       try {
-        // Lane A strict minimal contract: {timestamp_utc, load_mw}
-        const ingestSample = config.useCalibratedTwin
-          ? pjmTwin.toIngestSample(event, config.includeAssetId)
-          : { timestamp_utc: event.timestamp, load_mw: event.value };
+        // Lane A strict minimal contract: {timestamp_utc, load_mw} for PJM, or {timestamp_utc, value} for multi-asset
+        const ingestSample = id === 'pjm'
+          ? (config.useCalibratedTwin
+              ? pjmTwin.toIngestSample(event, config.includeAssetId)
+              : { timestamp_utc: event.timestamp, load_mw: event.value })
+          : { timestamp_utc: event.timestamp, asset_id: event.well_id || event.asset_id, parameter: event.parameter, value: event.value };
         const res = await postWp500Ingest({
           deviceUrl: config.deviceUrl,
           slotId: config.slotId,
@@ -465,7 +521,8 @@ export function configureOutput(id, body) {
     protocol: body.protocol,
     values,
     useCalibratedTwin,
-    parameter: String(body.parameter || (id === 'pjm' ? 'load_mw' : 'value')).slice(0, 100),
+    wellId: body.wellId ? String(body.wellId).trim() : null,
+    parameter: String(body.parameter || (id === 'pjm' ? 'load_mw' : id === 'esp' ? 'flow_bpd' : id === 'srp' ? 'polished_rod_load_lbf' : 'value')).slice(0, 100),
     unit: String(body.unit || units[id]).slice(0, 30),
     scenario: String(body.scenario || '').slice(0, 100),
     scenarioIndex: Number(body.scenarioIndex) || 0,
@@ -539,7 +596,7 @@ export function startTcp(port, host) {
 }
 
 export function upgradeWebSocket(req, socket) {
-  const match = /^\/ws\/(pjm|solar|metro)$/.exec(new URL(req.url, 'http://localhost').pathname);
+  const match = /^\/ws\/(pjm|solar|metro|srp|esp)$/.exec(new URL(req.url, 'http://localhost').pathname);
   const key = req.headers['sec-websocket-key'];
   if (!match || !key) {
     socket.destroy();

@@ -2,6 +2,7 @@ data/*.db
 data/*.db-wal
 data/*.db-shm
 data/*.db-journal
+data/raw/
 *.log
 *.tar.gz
 node_modules/

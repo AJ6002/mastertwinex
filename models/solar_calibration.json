@@ -1,0 +1,44 @@
+{
+  "schema": "mastertwinex.solar_calibration.v1",
+  "source": "Kaggle Solar Power Generation Data public mirror",
+  "plants": {
+    "1": {
+      "plant": 1,
+      "source_rows": {
+        "weather": 3182,
+        "generation": 68778,
+        "joined": 28522
+      },
+      "dc_scale_correction": 10,
+      "dc_rated_kw": 1477.35,
+      "ac_rated_kw": 1316.9,
+      "heat_transfer_w_m2_k": 25.68,
+      "inverter_efficiency": 0.979,
+      "irradiation_interpreted_as_kw_m2": true,
+      "holdout_daylight": {
+        "rows": 5705,
+        "mae_kw": 42.88,
+        "r2": 0.909
+      }
+    },
+    "2": {
+      "plant": 2,
+      "source_rows": {
+        "weather": 3259,
+        "generation": 67698,
+        "joined": 26886
+      },
+      "dc_scale_correction": 1,
+      "dc_rated_kw": 1089.27,
+      "ac_rated_kw": 1291.96,
+      "heat_transfer_w_m2_k": 31,
+      "inverter_efficiency": 0.9793,
+      "irradiation_interpreted_as_kw_m2": true,
+      "holdout_daylight": {
+        "rows": 5378,
+        "mae_kw": 214.96,
+        "r2": 0.0027
+      }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { instrumentGraphic } from './graphics.js';
+import { renderEspWorkspace, renderSrpWorkspace } from './multiAsset.js';
 
 const app = document.querySelector('#app');
 const ALERT_LINE_MW = 55000;
@@ -78,6 +79,31 @@ const catalog = {
   },
 };
 
+const multiCatalog = {
+  srp: {
+    name: 'SRP Digital Twin',
+    owner: 'Multi-Asset Rod Pump Fleet',
+    icon: '⚙️',
+    kind: 'MULTI-ASSET · 120 WELLS',
+    dataset: 'dataset_120_calibrated.json',
+    description: 'Real calibrated 120-well sucker rod pump fleet across 4 fields with Conventional, Mark II & Air-Balanced live GGL, dynacards, and 22+ faults.',
+    unit: 'lbf',
+    parameters: ['polished_rod_load_lbf', 'polished_rod_position_in', 'spm', 'tubing_pa', 'casing_pa', 'liquid_rate_bpd', 'fillage_pct', 'motor_active_power_kw'],
+    scenarios: [{ id: 'healthy', name: 'Healthy' }],
+  },
+  esp: {
+    name: 'ESP Digital Twin',
+    owner: 'CCED Performance Lab',
+    icon: '🛢️',
+    kind: 'MULTI-ASSET · 10 WELLS',
+    dataset: 'fleet.yaml + cced_profiles',
+    description: 'Real CCED multi-well ESP fleet (Borets, GE/Baker Hughes, Vector/Triol VSDs) with live Make-Model GGL, VFM energy balance, and 17 fault scenarios.',
+    unit: 'BPD',
+    parameters: ['flow_bpd', 'intake_pressure_psi', 'discharge_pressure_psi', 'motor_current_a', 'motor_temperature_c', 'vibration_g_rms'],
+    scenarios: [{ id: 'normal', name: 'Normal operation' }],
+  },
+};
+
 const state = {
   id: null,
   parameter: null,
@@ -114,6 +140,31 @@ const state = {
   wp500Insecure: true,
   wp500LastStatus: null,
   pollTimer: null,
+  esp: {
+    tab: 'l1',
+    selectedWell: 'AF-201',
+    search: '',
+    filter: 'all',
+    chartSignal: 'flow_bpd',
+    scenario: 'dry_well_pump_off',
+    durationS: 30,
+    severity: 1.0,
+    status: null,
+    detail: null,
+  },
+  srp: {
+    tab: 'l1',
+    selectedWell: 'canyon-001',
+    search: '',
+    field: 'ALL',
+    stateFilter: 'ALL',
+    faultKind: 'incomplete_fillage',
+    faultSeverity: 0.8,
+    echoRefId: '',
+    fleet: null,
+    detail: null,
+    references: [],
+  },
 };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -139,7 +190,8 @@ function landing() {
   stopPolling();
   state.id = null;
   document.querySelector('#selected-brand').classList.add('hidden');
-  app.innerHTML = `<div class="landing"><div class="intro"><div><div class="eyebrow">CONNECTED INTELLIGENCE / DIGITAL TWINS</div><h1>Instrument digital twins</h1><p>Select an instrument to explore telemetry, test causal scenarios, and manage edge ingestion.</p></div><input class="search" id="search" placeholder="⌕  Search instruments..."></div><div class="section-title"><span>AVAILABLE INSTRUMENTS</span><span>03 DIGITAL TWINS</span></div><div class="cards" id="cards">${Object.entries(catalog).map(([id, x]) => `<button class="card" data-id="${id}"><span class="corner">${x.kind}</span><div class="illustration"><span class="art-grid"></span><span class="instrument-art">${instrumentGraphic(id)}</span></div><h2>${x.name}</h2><p>${x.description}</p><div class="card-foot"><span class="dataset-tag" title="${x.dataset}">◫ &nbsp;${x.dataset}</span><span>OPEN TWIN →</span></div></button>`).join('')}</div><div class="landing-strip"><div class="strip-item"><b>T2</b><span>Open-Meteo CDD/HDD<br>weather physics on PJM</span></div><div class="strip-item"><b>ISA</b><span>101 / 18.2 4-level<br>operations console</span></div><div class="strip-item"><b>Lane A</b><span>Contract-safe WP500<br>ingest &amp; MAE CSV log</span></div></div></div>`;
+  const renderCard = ([id, x], isMulti = false) => `<button class="card" data-id="${id}"><span class="corner ${isMulti ? 'multi' : ''}">${x.kind}</span><div class="illustration"><span class="art-grid"></span><span class="instrument-art">${instrumentGraphic(id)}</span></div><h2>${x.name}</h2><p>${x.description}</p><div class="card-foot"><span class="dataset-tag" title="${x.dataset}">◫ &nbsp;${x.dataset}</span><span>OPEN TWIN →</span></div></button>`;
+  app.innerHTML = `<div class="landing"><div class="intro"><div><div class="eyebrow">CONNECTED INTELLIGENCE / DIGITAL TWINS</div><h1>Instrument digital twins</h1><p>Select a uni-asset or multi-asset digital twin to explore live telemetry, equipment GGLs, causal scenarios, and protocol outputs.</p></div><input class="search" id="search" placeholder="⌕  Search instruments..."></div><div class="section-title"><span>UNI-ASSET DIGITAL TWINS</span><span>03 DIGITAL TWINS</span></div><div class="cards" id="cards">${Object.entries(catalog).map(e => renderCard(e, false)).join('')}</div><div class="section-title"><span>MULTI-ASSET DIGITAL TWINS</span><span>02 DIGITAL TWINS · REAL SITE FLEETS</span></div><div class="cards-multi" id="cards-multi">${Object.entries(multiCatalog).map(e => renderCard(e, true)).join('')}</div><div class="landing-strip"><div class="strip-item"><b>T2</b><span>Open-Meteo CDD/HDD<br>weather physics on PJM</span></div><div class="strip-item"><b>130+</b><span>Live SRP &amp; ESP assets<br>with Make-Model GGL</span></div><div class="strip-item"><b>5 Proto</b><span>REST, TCP/IP, MQTT,<br>WebSocket &amp; WP500</span></div></div></div>`;
   document.querySelectorAll('.card').forEach(b => (b.onclick = () => openTwin(b.dataset.id)));
   document.querySelector('#search').oninput = e =>
     document.querySelectorAll('.card').forEach(c => (c.hidden = !c.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
@@ -844,7 +896,7 @@ function renderLegacy() {
         <div class="panel chart-panel"><div class="panel-head"><div><h3>${esc(state.parameter)} telemetry</h3><div class="panel-note">${state.mode === 'demo' ? `Engineering simulation · ${esc(state.physicsSnapshot?.operating_state||'starting')} · 1 sec = ${state.id==='solar'?'5':'1'} sim min` : 'Measured data replay'}</div></div><div class="chart-controls">${[48, 96, 240].map(n => `<button data-range="${n}" class="${state.range === n ? 'active' : ''}">${n === 240 ? 'ALL' : n + ' PT'}</button>`).join('')}</div></div><div class="chart-wrap"><canvas id="chart"></canvas></div></div>
         <div class="panel"><div class="panel-head"><h3>Instrument diagram</h3><span class="panel-note">SENSOR MAP</span></div><div class="twin-stage"><span class="twin-object">${instrumentGraphic(state.id)}</span></div></div>
         <div class="panel"><div class="panel-head"><h3>Model scenarios</h3><span class="panel-note">${x.scenarios.length} AVAILABLE</span></div><div class="scenario-list">${x.scenarios.map(s => `<button class="scenario ${s.name === state.scenario ? 'active' : ''}" data-scenario="${esc(s.name)}"><span>${esc(s.name)}</span><small>${s.name === state.injectedScenario ? 'INJECTED' : s.name === state.scenario ? 'SELECTED' : 'SELECT →'}</small></button>`).join('')}</div><button class="activate inject" id="inject-scenario">INJECT SCENARIO →</button></div>
-        <div class="panel chart-panel"><div class="panel-head"><h3>Physics & operating signals</h3><span class="panel-note">ASSUMED EQUIPMENT RATINGS · CALIBRATION PENDING</span></div><div class="physics-signals">${Object.entries(state.physicsSnapshot?.channels||{}).map(([k,v])=>`<div><small>${esc(k)}</small><b>${fmt(v)} ${esc(state.physicsSnapshot?.units?.[k]||'')}</b></div>`).join('')}</div><p class="notice">${state.id==='solar'?'Cell heat balance → temperature-corrected DC power → inverter efficiency and AC clipping.':'Receiver mass balance → load/unload pressure control → motor current and oil thermal response.'}</p></div>
+        <div class="panel chart-panel"><div class="panel-head"><h3>Physics & operating signals</h3><span class="panel-note">${state.id==='solar'?'DATA-FITTED RATINGS · ASSUMED TEMP COEFFICIENT':'ASSUMED EQUIPMENT RATINGS · CALIBRATION PENDING'}</span></div>${state.id==='solar'?`<label class="field-label">Plant / inverter model <select class="select" id="solar-plant"><option value="1" ${state.physicsSnapshot?.plant===1?'selected':''}>Plant 1</option><option value="2" ${state.physicsSnapshot?.plant===2?'selected':''}>Plant 2</option></select></label>`:''}<div class="physics-signals">${Object.entries(state.physicsSnapshot?.channels||{}).map(([k,v])=>`<div><small>${esc(k)}</small><b>${fmt(v)} ${esc(state.physicsSnapshot?.units?.[k]||'')}</b></div>`).join('')}</div><p class="notice">${state.id==='solar'?`Cell heat balance → DC power → inverter clipping. Estimated AC rating ${fmt(state.physicsSnapshot?.assumptions?.acRatedKw)} kW per inverter. Holdout MAE ${fmt(state.physicsSnapshot?.calibration?.holdout_daylight?.mae_kw)} kW, R² ${fmt(state.physicsSnapshot?.calibration?.holdout_daylight?.r2,3)}${state.physicsSnapshot?.plant===2?' · Plant 2 fit is poor; not validated.':''}.`:'Receiver mass balance → load/unload pressure control → motor current and oil thermal response.'}</p></div>
       </div>
     </section>
     <aside class="side right">
@@ -864,6 +916,7 @@ function renderLegacy() {
   document.querySelector('#activate').onclick = async () => { try { await syncOutput(!state.active); state.active = !state.active; renderLegacy(); } catch (e) { toast(e.message); } };
   document.querySelector('#upload').onchange = upload;
   document.querySelector('#load-s3').onclick = loadS3;
+  if(state.id==='solar')document.querySelector('#solar-plant').onchange=async e=>{const plant=Number(e.target.value);const r=await fetch('/api/physics/solar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plant})});if(!r.ok){toast('Could not change plant');return}state.physicsHistory=[];state.physicsSnapshot=await r.json();state.physicsHistory.push(state.physicsSnapshot);renderLegacy()};
   drawLegacyChart();
 }
 function drawLegacyChart() {
@@ -895,8 +948,14 @@ function drawLegacyChart() {
   c.stroke();
 }
 
+function multiCtx() {
+  return { app, state, esc, fmt, landing, syncOutput, toast };
+}
+
 function render() {
   if (state.id === 'pjm') return renderPjmOps();
+  if (state.id === 'esp') return renderEspWorkspace(multiCtx());
+  if (state.id === 'srp') return renderSrpWorkspace(multiCtx());
   return renderLegacy();
 }
 
@@ -927,16 +986,18 @@ async function sendWarmup() {
   }
 }
 
-async function syncOutput(active) {
-  const scenObj = catalog[state.id].scenarios.find(s => s.name === state.injectedScenario);
+async function syncOutput(active, wellId = null) {
+  const meta = catalog[state.id] || multiCatalog[state.id];
+  const scenObj = (meta.scenarios || []).find(s => s.name === state.injectedScenario);
   const body = {
     active,
     protocol: state.protocol,
     mode: state.mode,
+    wellId: wellId || (state.id === 'esp' ? state.esp.selectedWell : state.id === 'srp' ? state.srp.selectedWell : null),
     parameter: state.parameter,
-    unit: state.data ? 'source units' : catalog[state.id].unit,
+    unit: state.data ? 'source units' : meta.unit,
     scenario: state.id === 'pjm' ? (state.pjmSummary?.active_scenario?.id || scenObj?.id || 'normal') : scenObj?.id,
-    scenarioIndex: catalog[state.id].scenarios.findIndex(s => s.name === state.injectedScenario),
+    scenarioIndex: (meta.scenarios || []).findIndex(s => s.name === state.injectedScenario),
     values: state.data ? series().map(p => p.value) : [],
     deviceUrl: state.wp500Url,
     slotId: state.wp500Slot,
@@ -1069,11 +1130,19 @@ function toast(message) {
   setTimeout(() => el.remove(), 5000);
 }
 
+function isUiBusy() {
+  if (document.querySelector('dialog[open]')) return true;
+  const el = document.activeElement;
+  if (!el) return false;
+  return ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName);
+}
+
 async function openTwin(id) {
   stopPolling();
   state.id = id;
-  state.parameter = catalog[id].parameters[0];
-  state.scenario = catalog[id].scenarios[0].name;
+  const meta = catalog[id] || multiCatalog[id];
+  state.parameter = meta.parameters[0];
+  state.scenario = meta.scenarios[0].name;
   state.range = id === 'pjm' ? 72 : 48;
   state.protocol = id === 'pjm' ? 'WP500 Ingest' : 'REST API';
   state.active = false;
@@ -1090,12 +1159,60 @@ async function openTwin(id) {
     state.pollTimer = setInterval(() => {
       if (state.active && state.id === 'pjm') refreshPjm();
     }, 1500);
+  } else if (id === 'esp') {
+    const refreshEsp = async () => {
+      if (state.id !== 'esp') return;
+      try {
+        const [stRes, detRes, outRes] = await Promise.all([
+          fetch('/api/esp/status', { cache: 'no-store' }),
+          fetch(`/api/esp/wells/${encodeURIComponent(state.esp.selectedWell)}/detail`, { cache: 'no-store' }),
+          fetch('/api/output/esp', { cache: 'no-store' }),
+        ]);
+        if (stRes.ok) state.esp.status = await stRes.json();
+        if (detRes.ok) state.esp.detail = await detRes.json();
+        if (outRes.ok) {
+          const out = await outRes.json();
+          state.active = Boolean(out.active);
+          if (out.protocol) state.protocol = out.protocol;
+        }
+        if (!isUiBusy()) renderEspWorkspace(multiCtx());
+      } catch (_) {}
+    };
+    await refreshEsp();
+    state.pollTimer = setInterval(refreshEsp, 1000);
+  } else if (id === 'srp') {
+    try {
+      const [flRes, refRes, outRes] = await Promise.all([
+        fetch('/api/srp/fleet', { cache: 'no-store' }),
+        fetch('/api/srp/references', { cache: 'no-store' }),
+        fetch('/api/output/srp', { cache: 'no-store' }),
+      ]);
+      if (flRes.ok) state.srp.fleet = await flRes.json();
+      if (refRes.ok) state.srp.references = (await refRes.json()).cards || [];
+      if (outRes.ok) {
+        const out = await outRes.json();
+        state.active = Boolean(out.active);
+        if (out.protocol) state.protocol = out.protocol;
+      }
+    } catch (_) {}
+    const refreshSrp = async () => {
+      if (state.id !== 'srp') return;
+      try {
+        const detRes = await fetch(`/api/srp/wells/${encodeURIComponent(state.srp.selectedWell)}/detail`, { cache: 'no-store' });
+        if (detRes.ok) state.srp.detail = await detRes.json();
+        if (!isUiBusy()) renderSrpWorkspace(multiCtx());
+      } catch (_) {}
+    };
+    await refreshSrp();
+    state.pollTimer = setInterval(refreshSrp, 350);
   }
   else {const poll=async()=>{if(state.id!==id)return;try{const r=await fetch(`/api/physics/${id}`,{cache:'no-store'});if(!r.ok)return;const snapshot=await r.json();if(state.physicsSnapshot?.timestamp===snapshot.timestamp)return;state.physicsSnapshot=snapshot;state.physicsHistory.push(snapshot);if(state.physicsHistory.length>240)state.physicsHistory.shift();if(state.mode==='demo')renderLegacy()}catch(e){}};await poll();state.pollTimer=setInterval(poll,1000)}
 }
 
 window.addEventListener('resize', () => {
   if (state.id === 'pjm' && state.pjmTab === 'l1') drawPjmChart();
+  else if (state.id === 'esp') renderEspWorkspace(multiCtx());
+  else if (state.id === 'srp') renderSrpWorkspace(multiCtx());
   else if (state.id) drawLegacyChart();
 });
 landing();

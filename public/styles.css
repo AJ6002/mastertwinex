@@ -55,3 +55,45 @@
 .pjm-power-flow{stroke-dasharray:5 9;animation:pjm-flow 1.4s linear infinite}
 @keyframes pjm-flow{to{stroke-dashoffset:-28}}
 .physics-signals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.physics-signals div{background:#142a39;border:1px solid #294557;border-radius:6px;padding:11px;min-width:0}.physics-signals small{display:block;color:#8ba6b7;font-size:10px;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.physics-signals b{font:600 15px 'Space Grotesk';color:#d8eee9}@media(max-width:700px){.physics-signals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Multi-Asset Digital Twins (SRP & ESP) */
+.cards-multi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media(max-width:700px){.cards-multi{grid-template-columns:1fr}}
+.card .corner.multi{color:#7dd3fc;background:#133048;border-color:#265b80}
+.ggl-stage{height:316px;padding:6px;background:radial-gradient(ellipse at center,#101d2d 0,#09121e 80%);border-radius:8px;border:1px solid #203448;display:flex;align-items:center;justify-content:center}
+.ggl-svg{width:100%;height:100%;max-height:304px}
+.esp-flow-anim{stroke-dasharray:6 7;animation:pjm-flow 0.9s linear infinite}
+.fleet-scroll{max-height:310px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:8px;padding-right:3px}
+.fleet-item{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;background:#101f2d;border:1px solid #1f3346;color:#b8cbda;padding:8px 9px;border-radius:6px;text-align:left;font-size:11px}
+.fleet-item:hover{border-color:#2f6970;background:#142838}
+.fleet-item.active{border-color:#31d1c0;background:#163840;color:#e6fffa}
+.fleet-item small{display:block;font-size:9.5px;color:#7892a6;margin-top:2px}
+.fleet-dot{width:8px;height:8px;border-radius:50%;background:#33d5ae;flex-shrink:0}
+.fleet-dot.alarm{background:#f59e0b;box-shadow:0 0 8px #f59e0b88}
+.fleet-dot.tripped{background:#ef5350;box-shadow:0 0 8px #ef535088}
+.fleet-dot.stopped{background:#64748b}
+.dyna-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:900px){.dyna-grid{grid-template-columns:1fr}}
+.dyna-box{background:#0b1523;border:1px solid #22374b;border-radius:7px;padding:10px}
+.dyna-box canvas{width:100%;height:220px;display:block}
+.dyna-title{font-size:10px;color:#8fa6b8;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between}
+.impact-pill{font-size:9px;font-weight:700;padding:2px 5px;border-radius:3px;letter-spacing:.4px}
+.impact-pill.high{background:#3b270b;color:#fcd34d;border:1px solid #b45309}
+.impact-pill.low{background:#12293e;color:#7dd3fc;border:1px solid #2563eb}
+.impact-pill.shock,.impact-pill.fault{background:#3b1518;color:#fca5a5;border:1px solid #dc2626}
+.form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:800px){.form-grid{grid-template-columns:1fr 1fr}}
+.form-grid label{display:flex;flex-direction:column;gap:4px;font-size:10px;color:#8ba4b7}
+.form-grid input,.form-grid select{background:#13293a;border:1px solid #314b60;border-radius:5px;padding:7px 8px;color:#dce8f0;font-size:11px}
+dialog.mt-dialog{background:#0f1d2c;color:#dce6f0;border:1px solid #2f4d63;border-radius:10px;padding:20px;max-width:720px;width:92vw;box-shadow:0 24px 60px #000a}
+dialog.mt-dialog::backdrop{background:#050b13bb}
+.multi-kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
+@media(max-width:1150px){.multi-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.multi-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi-tile{background:#101f2e;border:1px solid #243b4d;border-radius:8px;padding:11px}
+.kpi-tile .k-head{display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:#829cb0;text-transform:uppercase;letter-spacing:.7px}
+.kpi-tile b{display:block;font:600 18px 'Space Grotesk';color:#f1f5f9;margin:5px 0 2px}
+.kpi-tile small{font-size:9.5px;color:#62d4bd}
+.tab-pills{display:flex;gap:6px;flex-wrap:wrap}
+.tab-pills button{border:1px solid #2c4356;background:#142536;color:#9bb2c4;border-radius:6px;padding:7px 12px;font-size:11px;font-weight:600}
+.tab-pills button.active{background:#173d44;color:#5ce0d0;border-color:#2fae9f}

@@ -1,0 +1,848 @@
+{
+  "catalog_version": "composed-physics/1.0",
+  "model_version": "physics-scenarios/2026-12-03-linear-v1",
+  "commissioned_asset": "canyon-001",
+  "commissioned_well": {
+    "asset_id": "canyon-001",
+    "rods": [
+      {
+        "length_m": 540.50184,
+        "diameter_m": 0.028575,
+        "density": 7850.0,
+        "modulus": 204999998376.84363
+      },
+      {
+        "length_m": 810.7070400000001,
+        "diameter_m": 0.0254,
+        "density": 7850.0,
+        "modulus": 204999998376.84363
+      },
+      {
+        "length_m": 810.7070400000001,
+        "diameter_m": 0.022224999999999998,
+        "density": 7850.0,
+        "modulus": 204999998376.84363
+      },
+      {
+        "length_m": 540.50184,
+        "diameter_m": 0.019049999999999997,
+        "density": 7850.0,
+        "modulus": 204999998376.84363
+      }
+    ],
+    "stroke_m": 3.0520476392236784,
+    "spm": 5.65,
+    "crank_m": 0.6,
+    "rocker_m": 2.0,
+    "pitman_m": 3.4,
+    "pivot_x_m": 2.4,
+    "pivot_y_m": 2.1,
+    "mechanism": "four_bar",
+    "damping_s": 0.427,
+    "rod_contact_friction_n_m": 0.0,
+    "structural_load_limit_lbf": null,
+    "rod_yield_limit_lbf": null,
+    "minimum_load_limit_lbf": null,
+    "plunger_m": 0.038099999999999995,
+    "plunger_length_m": 0.9,
+    "plunger_radial_clearance_m": 3.81e-05,
+    "pump_wear_clearance_growth_m": 7.62e-05,
+    "fluid_kg_m3": 929.1260256410256,
+    "chamber_gas_fraction": 0.015,
+    "viscosity_pa_s": 0.0040999999999999995,
+    "intake_head_m": 364.4188800000002,
+    "tubing_pa": 781865.4770262,
+    "casing_pa": 646038.7583540999,
+    "voltage_v": 480.0,
+    "gear_ratio": 100.0,
+    "running_efficiency": 0.85,
+    "physics_step_s": 0.002,
+    "dynamometer_hz": 20,
+    "electrical_hz": 5,
+    "pressure_hz": 1,
+    "noise_position_m": 0.0,
+    "noise_load_n": 0.0,
+    "position_bias_m": 0.016257738813985716,
+    "load_bias_n": 0.0,
+    "sensor_latency_s": 0.0,
+    "missing_probability": 0.0,
+    "seed": 42
+  },
+  "severity": 0.8,
+  "settling_strokes": 8,
+  "states": [
+    {
+      "scenario_id": "PHY-000",
+      "name": "Healthy",
+      "mechanisms": [],
+      "kind": "healthy",
+      "severity": 0.0,
+      "components": {},
+      "category": "healthy",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-005",
+      "name": "Standing-valve leakage",
+      "mechanisms": [
+        "standing_valve_leak"
+      ],
+      "kind": "standing_valve_leak",
+      "severity": 0.8,
+      "components": {},
+      "category": "single_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-010",
+      "name": "Bottom tagging",
+      "mechanisms": [
+        "tagging_down"
+      ],
+      "kind": "tagging_down",
+      "severity": 0.8,
+      "components": {},
+      "category": "single_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-016",
+      "name": "Rod contact friction + Load-cell calibration drift",
+      "mechanisms": [
+        "rod_friction",
+        "load_cell_drift"
+      ],
+      "kind": "rod_friction",
+      "severity": 0.8,
+      "components": {
+        "load_cell_drift": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-017",
+      "name": "Rod parting + Load-cell calibration drift",
+      "mechanisms": [
+        "rod_parting",
+        "load_cell_drift"
+      ],
+      "kind": "rod_parting",
+      "severity": 0.8,
+      "components": {
+        "load_cell_drift": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-019",
+      "name": "Load-cell calibration drift + Drive overspeed",
+      "mechanisms": [
+        "load_cell_drift",
+        "abnormal_speed"
+      ],
+      "kind": "load_cell_drift",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-022",
+      "name": "Traveling-valve leakage + Drive overspeed",
+      "mechanisms": [
+        "traveling_valve_leak",
+        "abnormal_speed"
+      ],
+      "kind": "traveling_valve_leak",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-023",
+      "name": "Gas lock + Drive overspeed",
+      "mechanisms": [
+        "gas_lock",
+        "abnormal_speed"
+      ],
+      "kind": "gas_lock",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-026",
+      "name": "Incomplete fillage / fluid pound + Rod contact friction",
+      "mechanisms": [
+        "incomplete_fillage",
+        "rod_friction"
+      ],
+      "kind": "incomplete_fillage",
+      "severity": 0.8,
+      "components": {
+        "rod_friction": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-027",
+      "name": "Load-cell calibration drift + Position sensor scaling fault",
+      "mechanisms": [
+        "load_cell_drift",
+        "position_sensor_fault"
+      ],
+      "kind": "load_cell_drift",
+      "severity": 0.8,
+      "components": {
+        "position_sensor_fault": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-028",
+      "name": "Gas lock + Standing-valve leakage",
+      "mechanisms": [
+        "gas_lock",
+        "standing_valve_leak"
+      ],
+      "kind": "gas_lock",
+      "severity": 0.8,
+      "components": {
+        "standing_valve_leak": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-029",
+      "name": "Traveling-valve leakage + Bottom tagging",
+      "mechanisms": [
+        "traveling_valve_leak",
+        "tagging_down"
+      ],
+      "kind": "traveling_valve_leak",
+      "severity": 0.8,
+      "components": {
+        "tagging_down": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-033",
+      "name": "Gas interference + Traveling-valve leakage",
+      "mechanisms": [
+        "gas_interference",
+        "traveling_valve_leak"
+      ],
+      "kind": "gas_interference",
+      "severity": 0.8,
+      "components": {
+        "traveling_valve_leak": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-035",
+      "name": "Gas lock + Load-cell calibration drift",
+      "mechanisms": [
+        "gas_lock",
+        "load_cell_drift"
+      ],
+      "kind": "gas_lock",
+      "severity": 0.8,
+      "components": {
+        "load_cell_drift": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-039",
+      "name": "Plunger/barrel clearance wear + Load-cell calibration drift",
+      "mechanisms": [
+        "pump_wear",
+        "load_cell_drift"
+      ],
+      "kind": "pump_wear",
+      "severity": 0.8,
+      "components": {
+        "load_cell_drift": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-042",
+      "name": "Incomplete fillage / fluid pound + Traveling-valve leakage",
+      "mechanisms": [
+        "incomplete_fillage",
+        "traveling_valve_leak"
+      ],
+      "kind": "incomplete_fillage",
+      "severity": 0.8,
+      "components": {
+        "traveling_valve_leak": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-043",
+      "name": "Gas lock + Position sensor scaling fault",
+      "mechanisms": [
+        "gas_lock",
+        "position_sensor_fault"
+      ],
+      "kind": "gas_lock",
+      "severity": 0.8,
+      "components": {
+        "position_sensor_fault": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-044",
+      "name": "Unanchored tubing movement + Load-cell calibration drift",
+      "mechanisms": [
+        "unanchored_tubing",
+        "load_cell_drift"
+      ],
+      "kind": "unanchored_tubing",
+      "severity": 0.8,
+      "components": {
+        "load_cell_drift": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-045",
+      "name": "Incomplete fillage / fluid pound + Load-cell calibration drift",
+      "mechanisms": [
+        "incomplete_fillage",
+        "load_cell_drift"
+      ],
+      "kind": "incomplete_fillage",
+      "severity": 0.8,
+      "components": {
+        "load_cell_drift": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-047",
+      "name": "Restricted formation inflow + Position sensor scaling fault",
+      "mechanisms": [
+        "restricted_inflow",
+        "position_sensor_fault"
+      ],
+      "kind": "restricted_inflow",
+      "severity": 0.8,
+      "components": {
+        "position_sensor_fault": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-048",
+      "name": "Incomplete fillage / fluid pound + Plunger/barrel clearance wear",
+      "mechanisms": [
+        "incomplete_fillage",
+        "pump_wear"
+      ],
+      "kind": "incomplete_fillage",
+      "severity": 0.8,
+      "components": {
+        "pump_wear": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-049",
+      "name": "Incomplete fillage / fluid pound + Drive overspeed",
+      "mechanisms": [
+        "incomplete_fillage",
+        "abnormal_speed"
+      ],
+      "kind": "incomplete_fillage",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-050",
+      "name": "Restricted formation inflow + Drive overspeed",
+      "mechanisms": [
+        "restricted_inflow",
+        "abnormal_speed"
+      ],
+      "kind": "restricted_inflow",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-052",
+      "name": "Rod contact friction + Bottom tagging",
+      "mechanisms": [
+        "rod_friction",
+        "tagging_down"
+      ],
+      "kind": "rod_friction",
+      "severity": 0.8,
+      "components": {
+        "tagging_down": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-053",
+      "name": "Bottom tagging + Drive overspeed",
+      "mechanisms": [
+        "tagging_down",
+        "abnormal_speed"
+      ],
+      "kind": "tagging_down",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-054",
+      "name": "Plunger/barrel clearance wear + Bottom tagging",
+      "mechanisms": [
+        "pump_wear",
+        "tagging_down"
+      ],
+      "kind": "pump_wear",
+      "severity": 0.8,
+      "components": {
+        "tagging_down": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-056",
+      "name": "Gas interference + Rod contact friction",
+      "mechanisms": [
+        "gas_interference",
+        "rod_friction"
+      ],
+      "kind": "gas_interference",
+      "severity": 0.8,
+      "components": {
+        "rod_friction": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-057",
+      "name": "Rod contact friction + Rod parting",
+      "mechanisms": [
+        "rod_friction",
+        "rod_parting"
+      ],
+      "kind": "rod_friction",
+      "severity": 0.8,
+      "components": {
+        "rod_parting": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-058",
+      "name": "Incomplete fillage / fluid pound + Bottom tagging",
+      "mechanisms": [
+        "incomplete_fillage",
+        "tagging_down"
+      ],
+      "kind": "incomplete_fillage",
+      "severity": 0.8,
+      "components": {
+        "tagging_down": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-061",
+      "name": "Restricted formation inflow + Load-cell calibration drift",
+      "mechanisms": [
+        "restricted_inflow",
+        "load_cell_drift"
+      ],
+      "kind": "restricted_inflow",
+      "severity": 0.8,
+      "components": {
+        "load_cell_drift": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-062",
+      "name": "Traveling-valve leakage + Position sensor scaling fault",
+      "mechanisms": [
+        "traveling_valve_leak",
+        "position_sensor_fault"
+      ],
+      "kind": "traveling_valve_leak",
+      "severity": 0.8,
+      "components": {
+        "position_sensor_fault": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-064",
+      "name": "Rod contact friction + Plunger/barrel clearance wear",
+      "mechanisms": [
+        "rod_friction",
+        "pump_wear"
+      ],
+      "kind": "rod_friction",
+      "severity": 0.8,
+      "components": {
+        "pump_wear": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-066",
+      "name": "Standing-valve leakage + Position sensor scaling fault",
+      "mechanisms": [
+        "standing_valve_leak",
+        "position_sensor_fault"
+      ],
+      "kind": "standing_valve_leak",
+      "severity": 0.8,
+      "components": {
+        "position_sensor_fault": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-067",
+      "name": "Gas interference + Standing-valve leakage",
+      "mechanisms": [
+        "gas_interference",
+        "standing_valve_leak"
+      ],
+      "kind": "gas_interference",
+      "severity": 0.8,
+      "components": {
+        "standing_valve_leak": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-068",
+      "name": "Traveling-valve leakage + Load-cell calibration drift",
+      "mechanisms": [
+        "traveling_valve_leak",
+        "load_cell_drift"
+      ],
+      "kind": "traveling_valve_leak",
+      "severity": 0.8,
+      "components": {
+        "load_cell_drift": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-069",
+      "name": "Standing-valve leakage + Rod contact friction",
+      "mechanisms": [
+        "standing_valve_leak",
+        "rod_friction"
+      ],
+      "kind": "standing_valve_leak",
+      "severity": 0.8,
+      "components": {
+        "rod_friction": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-072",
+      "name": "Plunger/barrel clearance wear + Restricted formation inflow",
+      "mechanisms": [
+        "pump_wear",
+        "restricted_inflow"
+      ],
+      "kind": "pump_wear",
+      "severity": 0.8,
+      "components": {
+        "restricted_inflow": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-073",
+      "name": "Traveling-valve leakage + Rod contact friction",
+      "mechanisms": [
+        "traveling_valve_leak",
+        "rod_friction"
+      ],
+      "kind": "traveling_valve_leak",
+      "severity": 0.8,
+      "components": {
+        "rod_friction": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-074",
+      "name": "Incomplete fillage / fluid pound + Gas lock",
+      "mechanisms": [
+        "incomplete_fillage",
+        "gas_lock"
+      ],
+      "kind": "incomplete_fillage",
+      "severity": 0.8,
+      "components": {
+        "gas_lock": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-075",
+      "name": "Incomplete fillage / fluid pound + Gas interference",
+      "mechanisms": [
+        "incomplete_fillage",
+        "gas_interference"
+      ],
+      "kind": "incomplete_fillage",
+      "severity": 0.8,
+      "components": {
+        "gas_interference": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-076",
+      "name": "Incomplete fillage / fluid pound + Position sensor scaling fault",
+      "mechanisms": [
+        "incomplete_fillage",
+        "position_sensor_fault"
+      ],
+      "kind": "incomplete_fillage",
+      "severity": 0.8,
+      "components": {
+        "position_sensor_fault": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-077",
+      "name": "Gas lock + Traveling-valve leakage",
+      "mechanisms": [
+        "gas_lock",
+        "traveling_valve_leak"
+      ],
+      "kind": "gas_lock",
+      "severity": 0.8,
+      "components": {
+        "traveling_valve_leak": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-078",
+      "name": "Gas lock + Plunger/barrel clearance wear",
+      "mechanisms": [
+        "gas_lock",
+        "pump_wear"
+      ],
+      "kind": "gas_lock",
+      "severity": 0.8,
+      "components": {
+        "pump_wear": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-079",
+      "name": "Rod contact friction + Drive overspeed",
+      "mechanisms": [
+        "rod_friction",
+        "abnormal_speed"
+      ],
+      "kind": "rod_friction",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-081",
+      "name": "Gas lock + Bottom tagging",
+      "mechanisms": [
+        "gas_lock",
+        "tagging_down"
+      ],
+      "kind": "gas_lock",
+      "severity": 0.8,
+      "components": {
+        "tagging_down": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-084",
+      "name": "Traveling-valve leakage + Standing-valve leakage",
+      "mechanisms": [
+        "traveling_valve_leak",
+        "standing_valve_leak"
+      ],
+      "kind": "traveling_valve_leak",
+      "severity": 0.8,
+      "components": {
+        "standing_valve_leak": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-085",
+      "name": "Position sensor scaling fault + Drive overspeed",
+      "mechanisms": [
+        "position_sensor_fault",
+        "abnormal_speed"
+      ],
+      "kind": "position_sensor_fault",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-086",
+      "name": "Rod parting + Drive overspeed",
+      "mechanisms": [
+        "rod_parting",
+        "abnormal_speed"
+      ],
+      "kind": "rod_parting",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-088",
+      "name": "Rod contact friction + Restricted formation inflow",
+      "mechanisms": [
+        "rod_friction",
+        "restricted_inflow"
+      ],
+      "kind": "rod_friction",
+      "severity": 0.8,
+      "components": {
+        "restricted_inflow": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-090",
+      "name": "Rod contact friction + Position sensor scaling fault",
+      "mechanisms": [
+        "rod_friction",
+        "position_sensor_fault"
+      ],
+      "kind": "rod_friction",
+      "severity": 0.8,
+      "components": {
+        "position_sensor_fault": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-094",
+      "name": "Standing-valve leakage + Drive overspeed",
+      "mechanisms": [
+        "standing_valve_leak",
+        "abnormal_speed"
+      ],
+      "kind": "standing_valve_leak",
+      "severity": 0.8,
+      "components": {
+        "abnormal_speed": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    },
+    {
+      "scenario_id": "PHY-095",
+      "name": "Gas interference + Load-cell calibration drift",
+      "mechanisms": [
+        "gas_interference",
+        "load_cell_drift"
+      ],
+      "kind": "gas_interference",
+      "severity": 0.8,
+      "components": {
+        "load_cell_drift": 0.8
+      },
+      "category": "compound_fault",
+      "field_validated": false
+    }
+  ],
+  "single_fault_scenarios": 2,
+  "compound_fault_scenarios": 49,
+  "field_validated": false,
+  "qualification": "Held-out forward-physics simulation runs"
+}

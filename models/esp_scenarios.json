@@ -1,0 +1,271 @@
+{
+  "scenarios": {
+    "normal": {
+      "expected": "Stable correlated telemetry within the model's frequency-adjusted operating envelope.",
+      "terminal_state": "running",
+      "signal_expectations": {
+        "flow_bpd": "stable",
+        "intake_pressure_psi": "stable",
+        "motor_current_a": "stable",
+        "flowline_pressure_psi": "stable",
+        "wellhead_pressure_psi": "stable",
+        "choke_size_64ths": "stable"
+      }
+    },
+    "dry_well_pump_off": {
+      "expected": "Intake pressure and liquid rate decline, gas fraction rises, current falls to underload, motor cooling worsens, then pump-off trip.",
+      "terminal_state": "tripped",
+      "trip_cause": "UNDERLOAD_PUMP_OFF",
+      "signal_expectations": {
+        "flow_bpd": "decrease",
+        "intake_pressure_psi": "decrease",
+        "motor_current_a": "decrease",
+        "pump_intake_gas_volume_fraction_pct": "increase",
+        "motor_temperature_c": "increase",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease",
+        "casing_pressure_psi": "increase"
+      },
+      "evidence": [
+        "KB-BP-TS",
+        "KB-RUN-LIFE",
+        "KB-PROACTIVE-MONITORING"
+      ]
+    },
+    "gas_interference_to_lock": {
+      "expected": "Oscillatory rate/head/current with rising intake gas, followed by loss of head and underload trip.",
+      "terminal_state": "tripped",
+      "trip_cause": "GAS_LOCK_UNDERLOAD",
+      "signal_expectations": {
+        "flow_bpd": "decrease",
+        "discharge_pressure_psi": "decrease",
+        "motor_current_a": "decrease",
+        "pump_intake_gas_volume_fraction_pct": "increase",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease",
+        "casing_pressure_psi": "increase"
+      },
+      "evidence": [
+        "KB-BP-TS",
+        "KB-RUN-LIFE"
+      ]
+    },
+    "broken_shaft": {
+      "expected": "Abrupt loss of rate and pump differential pressure, intake pressure recovery, falling current, and underload trip.",
+      "terminal_state": "tripped",
+      "trip_cause": "BROKEN_SHAFT_UNDERLOAD",
+      "signal_expectations": {
+        "flow_bpd": "decrease",
+        "discharge_pressure_psi": "decrease",
+        "motor_current_a": "decrease",
+        "intake_pressure_psi": "increase",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease"
+      },
+      "evidence": [
+        "KB-SPE-199091",
+        "KB-PROACTIVE-MONITORING"
+      ]
+    },
+    "blocked_intake": {
+      "expected": "Rate declines while torque/current, temperature, and vibration rise toward overload.",
+      "terminal_state": "tripped",
+      "trip_cause": "MOTOR_OVERLOAD",
+      "signal_expectations": {
+        "flow_bpd": "decrease",
+        "motor_current_a": "increase",
+        "motor_temperature_c": "increase",
+        "vibration_g_rms": "increase",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease"
+      },
+      "evidence": [
+        "KB-PROACTIVE-MONITORING",
+        "KB-AMPCHART"
+      ]
+    },
+    "formation_inflow_restriction": {
+      "expected": "Well inflow, intake pressure, discharge pressure, and current gradually decline without an immediate equipment trip.",
+      "terminal_state": "running",
+      "signal_expectations": {
+        "flow_bpd": "decrease",
+        "intake_pressure_psi": "decrease",
+        "discharge_pressure_psi": "decrease",
+        "motor_current_a": "decrease",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease"
+      },
+      "evidence": [
+        "KB-PROACTIVE-MONITORING"
+      ]
+    },
+    "scale_or_pump_wear": {
+      "expected": "Slow loss of head and rate, converging intake/discharge pressures, increasing torque/current, temperature, and vibration.",
+      "terminal_state": "running",
+      "signal_expectations": {
+        "flow_bpd": "decrease",
+        "discharge_pressure_psi": "decrease",
+        "motor_current_a": "increase",
+        "motor_temperature_c": "increase",
+        "vibration_g_rms": "increase",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease"
+      },
+      "evidence": [
+        "KB-PROACTIVE-MONITORING",
+        "KB-SPE-199091",
+        "KB-RUN-LIFE"
+      ]
+    },
+    "sand_ingestion": {
+      "expected": "Noisy/spiky current, rising vibration and temperature, falling hydraulic output, then overload/solids trip.",
+      "terminal_state": "tripped",
+      "trip_cause": "OVERLOAD_SOLIDS",
+      "signal_expectations": {
+        "flow_bpd": "decrease",
+        "motor_current_a": "increase",
+        "motor_temperature_c": "increase",
+        "vibration_g_rms": "increase",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease"
+      },
+      "evidence": [
+        "KB-AMPCHART",
+        "KB-RUN-LIFE",
+        "KB-SPE-199091"
+      ]
+    },
+    "bearing_degradation": {
+      "expected": "Progressive vibration and motor temperature increase with modest current increase, then high-vibration trip.",
+      "terminal_state": "tripped",
+      "trip_cause": "HIGH_VIBRATION",
+      "signal_expectations": {
+        "motor_current_a": "increase",
+        "motor_temperature_c": "increase",
+        "vibration_g_rms": "increase"
+      },
+      "evidence": [
+        "KB-VIBRATION"
+      ]
+    },
+    "high_viscosity_cold_start": {
+      "expected": "Reduced rate/head with high current, torque, and temperature; severe cases overload.",
+      "terminal_state": "conditional_trip",
+      "signal_expectations": {
+        "flow_bpd": "decrease",
+        "discharge_pressure_psi": "decrease",
+        "motor_current_a": "increase",
+        "motor_temperature_c": "increase",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease"
+      },
+      "evidence": [
+        "KB-AMPCHART",
+        "KB-RUN-LIFE",
+        "SRC-WEB-TE2700-VISCOSITY"
+      ]
+    },
+    "high_backpressure": {
+      "expected": "Surface shut-in/choke closure raises wellhead and discharge pressure while rate falls.",
+      "terminal_state": "running",
+      "signal_expectations": {
+        "flow_bpd": "decrease",
+        "discharge_pressure_psi": "increase",
+        "tubing_pressure_psi": "increase",
+        "flowline_pressure_psi": "increase",
+        "wellhead_pressure_psi": "increase",
+        "choke_size_64ths": "decrease",
+        "motor_current_a": "decrease"
+      },
+      "evidence": [
+        "KB-PROACTIVE-MONITORING"
+      ]
+    },
+    "open_choke": {
+      "expected": "Wellhead pressure and pump intake/discharge pressures fall while rate rises.",
+      "terminal_state": "running",
+      "signal_expectations": {
+        "flow_bpd": "increase",
+        "intake_pressure_psi": "decrease",
+        "discharge_pressure_psi": "decrease",
+        "tubing_pressure_psi": "decrease",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease",
+        "choke_size_64ths": "increase",
+        "motor_current_a": "increase"
+      },
+      "evidence": [
+        "KB-PROACTIVE-MONITORING"
+      ]
+    },
+    "undervoltage": {
+      "expected": "Voltage falls, current and temperature rise, then VSD undervoltage trip.",
+      "terminal_state": "tripped",
+      "trip_cause": "UNDER_VOLTAGE",
+      "signal_expectations": {
+        "motor_voltage_v": "decrease",
+        "motor_current_a": "increase",
+        "motor_temperature_c": "increase"
+      },
+      "evidence": [
+        "KB-BP-TS"
+      ]
+    },
+    "phase_imbalance": {
+      "expected": "Voltage/current imbalance and motor heating rise to a protective trip.",
+      "terminal_state": "tripped",
+      "trip_cause": "PHASE_IMBALANCE",
+      "signal_expectations": {
+        "voltage_imbalance_pct": "increase",
+        "current_imbalance_pct": "increase",
+        "motor_current_a": "increase",
+        "motor_temperature_c": "increase"
+      },
+      "evidence": [
+        "KB-BP-TS"
+      ]
+    },
+    "motor_overload": {
+      "expected": "Current/load and temperature rise past protection limits to overload trip.",
+      "terminal_state": "tripped",
+      "trip_cause": "MOTOR_OVERLOAD",
+      "signal_expectations": {
+        "motor_current_a": "increase",
+        "motor_temperature_c": "increase"
+      },
+      "evidence": [
+        "KB-AMPCHART",
+        "KB-BP-TS"
+      ]
+    },
+    "power_loss": {
+      "expected": "Voltage, current, speed and rate collapse quickly and the unit trips.",
+      "terminal_state": "tripped",
+      "trip_cause": "POWER_LOSS",
+      "signal_expectations": {
+        "motor_voltage_v": "decrease",
+        "motor_current_a": "decrease",
+        "flow_bpd": "decrease",
+        "flowline_pressure_psi": "decrease",
+        "wellhead_pressure_psi": "decrease"
+      },
+      "evidence": [
+        "KB-BP-TS"
+      ]
+    },
+    "sensor_drift": {
+      "expected": "Intake-pressure signal drifts away from physics-correlated values and is marked suspect while the process remains stable.",
+      "terminal_state": "running",
+      "signal_expectations": {
+        "intake_pressure_psi": "increase",
+        "sensor_drift_pct": "increase"
+      },
+      "quality_suspect": [
+        "intake_pressure_psi"
+      ],
+      "evidence": [
+        "KB-PROACTIVE-MONITORING"
+      ]
+    }
+  }
+}

@@ -334,9 +334,437 @@ function buildPjmIsometric(loadMw, meta = {}) {
   return `<svg class="machine-diagram pjm-iso-svg" viewBox="0 0 680 302" role="img" aria-label="PJM East isometric grid diagram: Generation, Substation, Transmission Towers, and Load Center" xmlns="http://www.w3.org/2000/svg">${slab}${shadows}${plant}${sub}${t1.svg}${t2.svg}${city}${wires}${leaders}${bGen}${bLoad}${bCity}</svg>`;
 }
 
+export function buildSrpGgl(detail) {
+  const cfg = detail?.configuration || {};
+  const st = detail?.state || {};
+  const model = cfg.pump_unit_model || 'C-320D-256-120';
+  const upper = String(model).toUpperCase();
+  const arch = detail?.architecture || (upper.startsWith('M-') || upper.includes('MARK') ? 'MARK II' : upper.startsWith('A-') || upper.includes('AIR') ? 'AIR-BALANCED' : 'CONVENTIONAL');
+
+  const tripped = st.drive_state === 'TRIP';
+  const stopped = st.drive_state === 'STOP' || detail?.mode === 'paused';
+  const faultKind = detail?.fault?.kind || st.active_fault || 'healthy';
+  const hasFault = faultKind !== 'healthy';
+
+  const accent = tripped ? '#ef5350' : hasFault ? '#f59e0b' : '#31d2bf';
+  const accentSoft = tripped ? '#3b1518' : hasFault ? '#36270e' : '#103b44';
+  const accentBorder = tripped ? '#c62828' : hasFault ? '#b45309' : '#3b9b97';
+  const accentText = tripped ? '#ffebee' : hasFault ? '#fef3c7' : '#d1fff8';
+
+  const rawLinkage = Array.isArray(st.linkage) && st.linkage.length === 5
+    ? st.linkage
+    : [[0, 0], [0.5, 0.3], [2.4, 2.2], [2.4, 2.1], [3.8, 2.3]];
+
+  // Map 4-bar physical coordinates cleanly into left surface bay (x: 34..376, y: 48..246)
+  const scale = 42;
+  const baseX = 76;
+  const baseY = 224;
+  const rawPts = rawLinkage.map(([lx, ly]) => [+(baseX + scale * lx).toFixed(1), +(baseY - scale * ly).toFixed(1)]);
+
+  let c0, c1, c2, c3, c4;
+  if (arch === 'MARK II') {
+    // Class III lever (Mark II Unitorque): rear Samson post fulcrum (left), mid-beam crank/pitman, front horsehead (right)
+    const theta = ((Number(st.crank_angle_deg || 0)) * Math.PI) / 180;
+    const headY = Math.max(54, Math.min(155, rawPts[4][1]));
+    const samsonY = 132;
+    c3 = [108, samsonY];
+    c4 = [356, headY];
+    c2 = [234, +((samsonY + headY) * 0.5).toFixed(1)];
+    c0 = [234, 212];
+    c1 = [+(234 + 24 * Math.cos(theta)).toFixed(1), +(212 - 24 * Math.sin(theta)).toFixed(1)];
+  } else {
+    [c0, c1, c2, c3, c4] = rawPts.map(([px, py]) => [
+      Math.max(40, Math.min(372, px)),
+      Math.max(52, Math.min(238, py)),
+    ]);
+  }
+
+  const groundY = 248;
+  const strokeM = Math.max(0.5, Number(cfg.stroke_m || 2.5));
+  const posRatio = Math.max(0, Math.min(1, Number(st.position_m || 0) / strokeM));
+  const pumpRatio = Math.max(0, Math.min(1, Number(st.pump_position_m || 0) / strokeM));
+  const plungerY = +(250 - 34 * pumpRatio).toFixed(1);
+  const wellX = c4[0];
+
+  // Wellbore cross-section on right side (x: 430..625)
+  const wbX = 508;
+  const rods = Array.isArray(cfg.rods) && cfg.rods.length ? cfg.rods : [{ length_m: 1600, diameter_m: 0.0222 }];
+  const totalDepth = rods.reduce((s, r) => s + Number(r.length_m || 0), 0) || 1600;
+  const fluidOver = Number(st.fluid_over_pump_m || 250);
+  const fluidFrac = Math.max(0.08, Math.min(0.9, fluidOver / Math.max(500, totalDepth)));
+  const fluidTopY = +(268 - 170 * fluidFrac).toFixed(1);
+  const fillPct = Number(st.fillage_pct ?? 100);
+  const gasFrac = Number(st.gas_fraction ?? 0.02);
+  const parted = Number(st.rod_parting || 0) > 0.05;
+  const tagDown = Number(st.tagging_down || 0) > 0.05;
+  const tagUp = Number(st.tagging_up || 0) > 0.05;
+
+  // Tapered rod segments down the wellbore
+  let rodSegs = '';
+  let curY = 72;
+  const rodSpan = 165;
+  rods.forEach((r, idx) => {
+    const segH = (Number(r.length_m || 400) / totalDepth) * rodSpan;
+    const sw = Math.max(1.8, Math.min(5.2, (Number(r.diameter_m || 0.022) / 0.0286) * 4.5));
+    const nextY = curY + segH;
+    if (parted && idx === Math.floor(rods.length / 2)) {
+      const mid = curY + segH * 0.5;
+      rodSegs += `<line x1="${wbX}" y1="${curY.toFixed(1)}" x2="${wbX}" y2="${(mid - 6).toFixed(1)}" stroke="#ef5350" stroke-width="${sw.toFixed(1)}"/>`;
+      rodSegs += `<circle cx="${wbX}" cy="${mid.toFixed(1)}" r="8" fill="#ef5350" opacity="0.28"/><text x="${wbX + 12}" y="${(mid + 3).toFixed(1)}" fill="#ff8a80" font-size="8.5" font-weight="700">ROD PART</text>`;
+      rodSegs += `<line x1="${wbX}" y1="${(mid + 6).toFixed(1)}" x2="${wbX}" y2="${nextY.toFixed(1)}" stroke="#ef5350" stroke-width="${sw.toFixed(1)}" stroke-dasharray="3,2"/>`;
+    } else {
+      rodSegs += `<line x1="${wbX}" y1="${curY.toFixed(1)}" x2="${wbX}" y2="${nextY.toFixed(1)}" stroke="${parted ? '#ef5350' : '#94a3b8'}" stroke-width="${sw.toFixed(1)}"/>`;
+    }
+    curY = nextY;
+  });
+
+  // Gas bubbles inside barrel when gas_fraction > 0.05 or fillage < 90
+  let bubbles = '';
+  const bubbleCount = Math.min(9, Math.round(gasFrac * 14 + (100 - fillPct) / 14));
+  for (let i = 0; i < bubbleCount; i++) {
+    const bx = wbX - 9 + ((i * 7) % 18);
+    const by = 248 + ((i * 11) % 24);
+    bubbles += `<circle cx="${bx}" cy="${by}" r="${1.6 + (i % 2)}" fill="#fde68a" opacity="0.75"/>`;
+  }
+
+  // Architecture-specific surface features
+  let archFeature = '';
+  if (arch === 'AIR-BALANCED') {
+    const cylX = +((c3[0] + c4[0]) * 0.5).toFixed(1);
+    const beamMidY = +((c3[1] + c4[1]) * 0.5).toFixed(1);
+    archFeature = `
+      <rect x="${cylX - 11}" y="196" width="22" height="52" rx="4" fill="#162e42" stroke="#38bdf8" stroke-width="1.8"/>
+      <line x1="${cylX}" y1="196" x2="${cylX}" y2="${beamMidY}" stroke="#38bdf8" stroke-width="4"/>
+      <rect x="${cylX - 28}" y="220" width="14" height="28" rx="4" fill="#1c3950" stroke="#64748b" stroke-width="1.2"/>
+      <text x="${cylX}" y="262" text-anchor="middle" fill="#7dd3fc" font-size="8.5" font-weight="700">AIR CYL</text>`;
+  } else {
+    // Counterweight fan on crank arm
+    const cwX = +(c0[0] + (c1[0] - c0[0]) * 0.85).toFixed(1);
+    const cwY = +(c0[1] + (c1[1] - c0[1]) * 0.85).toFixed(1);
+    archFeature = `
+      <circle cx="${cwX}" cy="${cwY}" r="13" fill="#2c3e52" stroke="#f59e0b" stroke-width="1.8" opacity="0.9"/>
+      <circle cx="${cwX}" cy="${cwY}" r="4.5" fill="#f59e0b"/>`;
+  }
+
+  const dhPlungerY = +(268 - 22 * pumpRatio).toFixed(1);
+  const motorGlow = !stopped && !tripped ? accent : '#475569';
+
+  return `<svg class="machine-diagram ggl-svg" viewBox="0 0 640 310" role="img" aria-label="Live SRP equipment GGL (${arch} ${model})" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="srp-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#1e2f44" stroke-width="0.8"/></pattern>
+      <linearGradient id="srp-steel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4e677b"/><stop offset="1" stop-color="#1b2b3d"/></linearGradient>
+    </defs>
+    <rect x="0" y="0" width="640" height="310" rx="8" fill="#0b1523"/>
+    <rect x="0" y="0" width="640" height="310" fill="url(#srp-grid)" opacity="0.7"/>
+
+    <!-- Top Make-Model Banner -->
+    <rect x="14" y="12" width="388" height="24" rx="5" fill="${accentSoft}" stroke="${accentBorder}"/>
+    <text x="24" y="28" fill="${accentText}" font-size="10.5" font-weight="700" font-family="Space Grotesk,Arial">${arch} · ${model} · ${rods.length}-TAPER (${Math.round(totalDepth)} m)</text>
+
+    <!-- Ground Pad & Prime Mover Motor -->
+    <line x1="16" y1="${groundY}" x2="404" y2="${groundY}" stroke="#475569" stroke-width="2"/>
+    <rect x="28" y="${groundY - 24}" width="38" height="24" rx="3" fill="url(#srp-steel)" stroke="${motorGlow}" stroke-width="1.5"/>
+    <circle cx="47" cy="${groundY - 12}" r="6" fill="#0f1e2e" stroke="${motorGlow}" stroke-width="1.5"/>
+    <text x="47" y="${groundY + 13}" text-anchor="middle" fill="#94a3b8" font-size="8.5">${st.drive_state || 'RUN'} · ${Number(st.spm || 0).toFixed(1)} SPM</text>
+
+    <!-- Gearbox Pedestal + Crank Circle -->
+    <polygon points="${c0[0] - 18},${groundY} ${c0[0]},${c0[1]} ${c0[0] + 18},${groundY}" fill="#1a2c40" stroke="#64748b" stroke-width="1.8"/>
+    <circle cx="${c0[0]}" cy="${c0[1]}" r="34" fill="none" stroke="#334b64" stroke-dasharray="4,4" stroke-width="1.2"/>
+
+    <!-- Samson Post A-Frame -->
+    <polygon points="${c3[0] - 30},${groundY} ${c3[0]},${c3[1]} ${c3[0] + 30},${groundY}" fill="#162638" stroke="#7089a0" stroke-width="2.4" stroke-linejoin="round"/>
+    <line x1="${c3[0] - 15}" y1="${(groundY + c3[1]) * 0.5}" x2="${c3[0] + 15}" y2="${(groundY + c3[1]) * 0.5}" stroke="#526a82" stroke-width="1.8"/>
+
+    ${archFeature}
+
+    <!-- 4-Bar Linkage Arms -->
+    <line x1="${c0[0]}" y1="${c0[1]}" x2="${c1[0]}" y2="${c1[1]}" stroke="#f59e0b" stroke-width="6" stroke-linecap="round"/>
+    <line x1="${c1[0]}" y1="${c1[1]}" x2="${c2[0]}" y2="${c2[1]}" stroke="#60a5fa" stroke-width="4.5" stroke-linecap="round"/>
+    ${arch === 'MARK II'
+      ? `<line x1="${c3[0]}" y1="${c3[1]}" x2="${c4[0]}" y2="${c4[1]}" stroke="${accent}" stroke-width="7.5" stroke-linecap="round"/>`
+      : `<line x1="${c2[0]}" y1="${c2[1]}" x2="${c4[0]}" y2="${c4[1]}" stroke="${accent}" stroke-width="7.5" stroke-linecap="round"/>`}
+
+    <!-- Horsehead Arc + Polished Rod -->
+    <path d="M ${c4[0] - 7} ${c4[1] - 10} Q ${c4[0] + 11} ${c4[1]} ${c4[0] - 4} ${c4[1] + 12}" fill="none" stroke="${accent}" stroke-width="4" stroke-linecap="round"/>
+    <line x1="${wellX}" y1="${c4[1]}" x2="${wellX}" y2="${groundY + 14}" stroke="#cbd5e1" stroke-width="2.4"/>
+    <rect x="${wellX - 9}" y="${groundY}" width="18" height="36" rx="3" fill="#182b3e" stroke="#64748b" stroke-width="1.4"/>
+    <rect x="${wellX - 7}" y="${plungerY - 3}" width="14" height="6" rx="2" fill="${accent}"/>
+
+    <!-- Linkage Pivot Pins -->
+    ${[c0, c1, c2, c3].map(([px, py], i) => `<circle cx="${px}" cy="${py}" r="${i === 3 ? 6 : 4.5}" fill="${i === 3 ? accent : '#e2e8f0'}" stroke="#0b1523" stroke-width="1.5"/>`).join('')}
+
+    <!-- Surface Telemetry Callouts -->
+    <rect x="16" y="274" width="122" height="24" rx="4" fill="#102132" stroke="#2c445c"/>
+    <text x="24" y="290" fill="#cbd5e1" font-size="9.5">LOAD <tspan fill="${accent}" font-weight="700">${((Number(st.load_n || 0)) / 1000).toFixed(1)} kN</tspan></text>
+    <rect x="146" y="274" width="126" height="24" rx="4" fill="#102132" stroke="#2c445c"/>
+    <text x="154" y="290" fill="#cbd5e1" font-size="9.5">POS <tspan fill="#7dd3fc" font-weight="700">${Number(st.polished_rod_position_in || 0).toFixed(1)} in</tspan></text>
+    <rect x="280" y="274" width="122" height="24" rx="4" fill="#102132" stroke="#2c445c"/>
+    <text x="288" y="290" fill="#cbd5e1" font-size="9.5">CRANK <tspan fill="#fcd34d" font-weight="700">${Number(st.crank_angle_deg || 0).toFixed(0)}°</tspan></text>
+
+    <!-- Right Bay: Downhole Wellbore & Pump Barrel Cross-Section -->
+    <rect x="418" y="12" width="208" height="286" rx="7" fill="#0d1a2b" stroke="#243a52"/>
+    <text x="430" y="30" fill="#94a3b8" font-size="9.5" font-weight="700">DOWNHOLE CROSS-SECTION</text>
+
+    <!-- Casing & Annular Fluid Level -->
+    <rect x="${wbX - 32}" y="52" width="64" height="232" rx="4" fill="#09131f" stroke="#39526b" stroke-width="1.6"/>
+    <rect x="${wbX - 30}" y="${fluidTopY}" width="60" height="${282 - fluidTopY}" fill="#123d4e" opacity="0.48"/>
+    <line x1="${wbX - 30}" y1="${fluidTopY}" x2="${wbX + 30}" y2="${fluidTopY}" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3,2"/>
+
+    <!-- Tubing String -->
+    <rect x="${wbX - 14}" y="52" width="28" height="190" fill="#112438" stroke="#5b7894" stroke-width="1.2"/>
+    <!-- Stuffing Box / Wellhead -->
+    <rect x="${wbX - 20}" y="44" width="40" height="16" rx="3" fill="#2a3e54" stroke="#7d9ab5"/>
+    <line x1="${wbX + 20}" y1="52" x2="${wbX + 56}" y2="52" stroke="#64748b" stroke-width="4"/>
+
+    <!-- Tapered Rod String -->
+    ${rodSegs}
+
+    <!-- Pump Barrel, Plunger & Standing/Traveling Valves -->
+    <rect x="${wbX - 16}" y="236" width="32" height="44" rx="3" fill="#142d42" stroke="${accent}" stroke-width="1.6"/>
+    ${bubbles}
+    <rect x="${wbX - 12}" y="${dhPlungerY - 5}" width="24" height="10" rx="2" fill="${accent}"/>
+    <circle cx="${wbX}" cy="${dhPlungerY}" r="2.8" fill="#0b1523"/>
+    <circle cx="${wbX}" cy="276" r="3.5" fill="${posRatio > 0.5 ? '#31d2bf' : '#64748b'}"/>
+    ${tagDown ? `<text x="${wbX + 20}" y="280" fill="#ff8a80" font-size="8.5" font-weight="700">TAG DOWN</text>` : ''}
+    ${tagUp ? `<text x="${wbX + 20}" y="242" fill="#ff8a80" font-size="8.5" font-weight="700">TAG UP</text>` : ''}
+
+    <!-- Downhole Callout Badges -->
+    <rect x="426" y="66" width="52" height="30" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="431" y="79" fill="#94a3b8" font-size="8">TUBING</text>
+    <text x="431" y="91" fill="#e2e8f0" font-size="9" font-weight="700">${(Number(st.tubing_pa || 0) / 1000).toFixed(0)} kPa</text>
+
+    <rect x="426" y="104" width="52" height="30" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="431" y="117" fill="#94a3b8" font-size="8">FILLAGE</text>
+    <text x="431" y="129" fill="${fillPct < 75 ? '#fcd34d' : '#5eead4'}" font-size="9" font-weight="700">${fillPct.toFixed(0)}%</text>
+
+    <rect x="550" y="66" width="68" height="30" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="555" y="79" fill="#94a3b8" font-size="8">RATE</text>
+    <text x="555" y="91" fill="#5eead4" font-size="9" font-weight="700">${Number(st.liquid_rate_bpd || 0).toFixed(1)} bpd</text>
+
+    <rect x="550" y="104" width="68" height="30" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="555" y="117" fill="#94a3b8" font-size="8">FLUID LVL</text>
+    <text x="555" y="129" fill="#7dd3fc" font-size="9" font-weight="700">${Number(st.fluid_over_pump_m || 0).toFixed(0)} m</text>
+  </svg>`;
+}
+
+export function buildEspGgl(detail) {
+  const eq = detail?.equipment || {};
+  const asset = eq.asset || {};
+  const pump = eq.pump || {};
+  const tel = detail?.telemetry || {};
+  const m = tel.measurements || {};
+  const vfm = detail?.vfm || tel.vfm || {};
+
+  const opState = tel.operating_state || 'running';
+  const alarms = tel.alarms || [];
+  const tripped = opState === 'tripped';
+  const stopped = opState === 'stopped';
+  const hasAlarm = alarms.length > 0;
+
+  const accent = tripped ? '#ef5350' : hasAlarm ? '#f59e0b' : '#31d2bf';
+  const accentSoft = tripped ? '#3b1518' : hasAlarm ? '#36270e' : '#103b44';
+  const accentBorder = tripped ? '#c62828' : hasAlarm ? '#b45309' : '#3b9b97';
+  const accentText = tripped ? '#ffebee' : hasAlarm ? '#fef3c7' : '#d1fff8';
+
+  const pumpModel = asset.pump_model || pump.model || 'B400-400';
+  const mfr = pump.manufacturer || 'Borets / Baker Hughes';
+  const vsdModel = asset.vsd_model || 'VECTOR PLUS';
+  const stages = Number(asset.stages || 200);
+  const motorHp = Number(asset.motor_hp || 60);
+  const seriesOd = Number(pump.series_od_in || (String(pumpModel).includes('538') || String(pumpModel).startsWith('TE') ? 5.38 : 4.0));
+  const isHeavy = seriesOd >= 5.0;
+  const hydType = String(pump.hydraulic_type || 'radial').toUpperCase();
+
+  // Visual proportions driven by Make-Model specs
+  const pumpWidth = isHeavy ? 34 : 24;
+  const motorH = Math.max(38, Math.min(72, 34 + motorHp / 7));
+  const stageRibCount = Math.max(5, Math.min(14, Math.round(stages / 28)));
+
+  const flow = Number(m.flow_bpd || 0);
+  const hz = Number(m.frequency_hz || 0);
+  const pip = Number(m.intake_pressure_psi || 0);
+  const pdp = Number(m.discharge_pressure_psi || 0);
+  const motorTemp = Number(m.motor_temperature_c || 85);
+  const vib = Number(m.vibration_g_rms || 0.1);
+  const gasPct = Number(m.pump_intake_gas_volume_fraction_pct || 4);
+  const choke = Number(m.choke_size_64ths || 32);
+  const fluidFt = Number(m.fluid_level_above_pump_ft || 600);
+
+  const motorColor = motorTemp >= 135 ? '#ef5350' : motorTemp >= 110 ? '#f59e0b' : '#2a566b';
+  const fluidFrac = Math.max(0.12, Math.min(0.88, fluidFt / 2200));
+  const fluidTopY = +(245 - 165 * fluidFrac).toFixed(1);
+  const chokeGap = Math.max(2, Math.min(10, Math.round((choke / 64) * 8)));
+  const activeFlow = !stopped && !tripped && flow > 10;
+  const flowCls = activeFlow ? ' class="esp-flow-anim"' : '';
+
+  // Wellbore X center
+  const wbX = 420;
+  let stageRibs = '';
+  for (let i = 0; i < stageRibCount; i++) {
+    const ry = 138 + i * (50 / stageRibCount);
+    if (hydType.includes('MIXED')) {
+      stageRibs += `<path d="M${wbX - pumpWidth / 2 + 2} ${ry} L${wbX} ${ry + 3} L${wbX + pumpWidth / 2 - 2} ${ry}" fill="none" stroke="${accent}" stroke-width="1.2" opacity="0.8"/>`;
+    } else {
+      stageRibs += `<line x1="${wbX - pumpWidth / 2 + 2}" y1="${ry}" x2="${wbX + pumpWidth / 2 - 2}" y2="${ry}" stroke="${accent}" stroke-width="1.2" opacity="0.8"/>`;
+    }
+  }
+
+  let gasBubbles = '';
+  const nBubbles = Math.min(10, Math.max(2, Math.round(gasPct / 8)));
+  for (let i = 0; i < nBubbles; i++) {
+    const bx = wbX - 18 + ((i * 9) % 36);
+    const by = 192 + ((i * 7) % 24);
+    gasBubbles += `<circle cx="${bx}" cy="${by}" r="${1.5 + (i % 2)}" fill="${gasPct > 30 ? '#fcd34d' : '#7dd3fc'}" opacity="0.8"/>`;
+  }
+
+  const vibWaves = vib > 1.2
+    ? `<path d="M${wbX - pumpWidth / 2 - 6} 215 l-3 5 l3 5 l-3 5 M${wbX + pumpWidth / 2 + 6} 215 l3 5 l-3 5 l3 5" fill="none" stroke="#f59e0b" stroke-width="1.6"/>`
+    : '';
+
+  // VSD cabinet theme color by VSD make-model
+  const vsdAccent = vsdModel.includes('TRIOL') ? '#38bdf8' : vsdModel.includes('Borets') ? '#a78bfa' : '#31d2bf';
+
+  return `<svg class="machine-diagram ggl-svg" viewBox="0 0 640 310" role="img" aria-label="Live ESP equipment GGL (${pumpModel}, ${vsdModel})" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="esp-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#1e2f44" stroke-width="0.8"/></pattern>
+      <linearGradient id="esp-metal" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#334c63"/><stop offset="0.5" stop-color="#53728f"/><stop offset="1" stop-color="#1e3246"/></linearGradient>
+    </defs>
+    <rect x="0" y="0" width="640" height="310" rx="8" fill="#0b1523"/>
+    <rect x="0" y="0" width="640" height="310" fill="url(#esp-grid)" opacity="0.7"/>
+
+    <!-- Top Make-Model Banner -->
+    <rect x="14" y="12" width="612" height="24" rx="5" fill="${accentSoft}" stroke="${accentBorder}"/>
+    <text x="24" y="28" fill="${accentText}" font-size="10.5" font-weight="700" font-family="Space Grotesk,Arial">${mfr.toUpperCase()} · ${pumpModel} (${seriesOd.toFixed(2)}" ${hydType} · ${stages} STG) · ${motorHp} HP · VSD: ${vsdModel}</text>
+
+    <!-- Surface Left: Step-Up Transformer + VSD Cabinet -->
+    <rect x="20" y="64" width="166" height="118" rx="6" fill="#0f1d2e" stroke="#2c445c"/>
+    <text x="30" y="81" fill="#94a3b8" font-size="9" font-weight="700">SURFACE DRIVE &amp; XFMR</text>
+    <!-- VSD Cabinet -->
+    <rect x="30" y="92" width="68" height="76" rx="4" fill="#15283d" stroke="${vsdAccent}" stroke-width="1.6"/>
+    <rect x="38" y="102" width="52" height="22" rx="2" fill="#0b1724" stroke="#334d66"/>
+    <text x="64" y="116" text-anchor="middle" fill="${vsdAccent}" font-size="10" font-weight="700">${hz.toFixed(1)} Hz</text>
+    <text x="64" y="138" text-anchor="middle" fill="#cbd5e1" font-size="8" font-weight="600">${vsdModel.slice(0, 13)}</text>
+    <text x="64" y="151" text-anchor="middle" fill="#94a3b8" font-size="8">${asset.vsd_kva || 104} kVA</text>
+    <circle cx="88" cy="160" r="3" fill="${tripped ? '#ef5350' : stopped ? '#64748b' : '#31d2bf'}"/>
+    <!-- Transformer -->
+    <rect x="112" y="104" width="60" height="64" rx="4" fill="#182c42" stroke="#64748b" stroke-width="1.3"/>
+    <path d="M124 114v44 M136 114v44 M148 114v44 M160 114v44" stroke="#475569" stroke-width="2"/>
+    <text x="142" y="100" text-anchor="middle" fill="#94a3b8" font-size="8">${asset.transformer_kva || 160} kVA XFMR</text>
+
+    <!-- Electrical Power Cable into Wellhead -->
+    <path d="M172 136 L252 136 L252 72 L${wbX - 18} 72 L${wbX - 18} 225" fill="none" stroke="${tripped ? '#ef5350' : '#f59e0b'}" stroke-width="2" stroke-dasharray="4,2"/>
+
+    <!-- VFM Energy Balance Card (Bottom Left) -->
+    <rect x="20" y="194" width="166" height="102" rx="6" fill="#0f1d2e" stroke="${vfm.energy_balanced === false ? '#b45309' : '#2c445c'}"/>
+    <text x="30" y="211" fill="#94a3b8" font-size="9" font-weight="700">VFM THERMODYNAMIC CHECK</text>
+    <text x="30" y="231" fill="${vfm.energy_balanced === false ? '#fcd34d' : '#5eead4'}" font-size="11.5" font-weight="700">${vfm.balance_status || 'HENCE PROVED'}</text>
+    <text x="30" y="248" fill="#cbd5e1" font-size="9">Water Cut: <tspan font-weight="700">${Number(vfm.water_cut_pct || 0).toFixed(1)}%</tspan></text>
+    <text x="30" y="263" fill="#cbd5e1" font-size="9">Net Oil: <tspan fill="#5eead4" font-weight="700">${Number(vfm.net_oil_rate_bpd || 0).toFixed(0)} BOPD</tspan></text>
+    <text x="30" y="278" fill="#cbd5e1" font-size="9">Variance: <tspan font-weight="700">${Number(vfm.energy_balance_variance_pct || 0).toFixed(1)}%</tspan></text>
+
+    <!-- Surface Wellhead + Adjustable Choke -->
+    <line x1="205" y1="74" x2="545" y2="74" stroke="#3b536b" stroke-width="2"/>
+    <rect x="${wbX - 18}" y="46" width="36" height="28" rx="3" fill="url(#esp-metal)" stroke="#7b99b4"/>
+    <!-- Flowline & Choke Valve -->
+    <line x1="${wbX + 18}" y1="56" x2="590" y2="56" stroke="#64748b" stroke-width="7"/>
+    <polygon points="484,48 498,56 484,64" fill="#182f44" stroke="${accent}" stroke-width="1.3"/>
+    <polygon points="512,48 498,56 512,64" fill="#182f44" stroke="${accent}" stroke-width="1.3"/>
+    <rect x="495" y="${56 - chokeGap / 2}" width="6" height="${chokeGap}" fill="${accent}"/>
+    <text x="498" y="45" text-anchor="middle" fill="#cbd5e1" font-size="8">CHOKE ${choke.toFixed(0)}/64</text>
+
+    <!-- Wellbore Casing & Annular Fluid Column -->
+    <rect x="${wbX - 46}" y="74" width="92" height="222" rx="5" fill="#09131f" stroke="#3c5670" stroke-width="1.8"/>
+    <rect x="${wbX - 44}" y="${fluidTopY}" width="88" height="${294 - fluidTopY}" fill="#123d4e" opacity="0.45"/>
+    <line x1="${wbX - 44}" y1="${fluidTopY}" x2="${wbX + 44}" y2="${fluidTopY}" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3,2"/>
+
+    <!-- Production Tubing + Animated Flow -->
+    <rect x="${wbX - 10}" y="74" width="20" height="60" fill="#12273c" stroke="#64748b" stroke-width="1.4"/>
+    <line x1="${wbX}" y1="132" x2="${wbX}" y2="56" stroke="${activeFlow ? accent : '#475569'}" stroke-width="4"${flowCls}/>
+    ${activeFlow ? `<line x1="${wbX + 18}" y1="56" x2="590" y2="56" stroke="${accent}" stroke-width="3"${flowCls}/>` : ''}
+
+    <!-- Downhole ESP Stack (Pump -> Intake -> Seal -> Motor) -->
+    <!-- Multi-stage Pump -->
+    <rect x="${wbX - pumpWidth / 2}" y="134" width="${pumpWidth}" height="54" rx="3" fill="url(#esp-metal)" stroke="${accent}" stroke-width="1.8"/>
+    ${stageRibs}
+    <!-- Gas Separator / Intake -->
+    <rect x="${wbX - pumpWidth / 2 + 2}" y="188" width="${pumpWidth - 4}" height="18" rx="2" fill="#162e42" stroke="#7dd3fc" stroke-width="1.2"/>
+    ${gasBubbles}
+    <!-- Seal / Protector -->
+    <rect x="${wbX - pumpWidth / 2 + 3}" y="206" width="${pumpWidth - 6}" height="14" rx="2" fill="#213a52" stroke="#64748b"/>
+    <!-- Motor Section (length scales with motor HP, color scales with temp) -->
+    <rect x="${wbX - pumpWidth / 2 + 2}" y="220" width="${pumpWidth - 4}" height="${motorH}" rx="4" fill="${motorColor}" stroke="${tripped ? '#ef5350' : '#7b99b4'}" stroke-width="1.6"/>
+    <text x="${wbX}" y="${220 + motorH / 2 + 3}" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="700">${motorHp}HP</text>
+    ${vibWaves}
+
+    <!-- Live Sensor Callout Badges (Center & Right) -->
+    <rect x="206" y="88" width="144" height="32" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="214" y="101" fill="#94a3b8" font-size="8">WELLHEAD / FLOWLINE</text>
+    <text x="214" y="114" fill="#e2e8f0" font-size="9.5" font-weight="700">${Number(m.wellhead_pressure_psi || 0).toFixed(0)} / ${Number(m.flowline_pressure_psi || 0).toFixed(0)} psi</text>
+
+    <rect x="206" y="130" width="144" height="32" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="214" y="143" fill="#94a3b8" font-size="8">DISCHARGE / INTAKE P</text>
+    <text x="214" y="156" fill="#7dd3fc" font-size="9.5" font-weight="700">${pdp.toFixed(0)} / ${pip.toFixed(0)} psi</text>
+
+    <rect x="206" y="172" width="144" height="32" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="214" y="185" fill="#94a3b8" font-size="8">INTAKE GAS / FLUID LVL</text>
+    <text x="214" y="198" fill="${gasPct > 30 ? '#fcd34d' : '#5eead4'}" font-size="9.5" font-weight="700">${gasPct.toFixed(1)}% · ${fluidFt.toFixed(0)} ft</text>
+
+    <rect x="488" y="88" width="136" height="34" rx="4" fill="${accentSoft}" stroke="${accentBorder}"/>
+    <text x="496" y="101" fill="#94a3b8" font-size="8">LIQUID FLOW RATE</text>
+    <text x="496" y="115" fill="${accentText}" font-size="11" font-weight="700">${flow.toFixed(0)} BPD</text>
+
+    <rect x="488" y="130" width="136" height="34" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="496" y="143" fill="#94a3b8" font-size="8">MOTOR LOAD / CURRENT</text>
+    <text x="496" y="157" fill="#fcd34d" font-size="10.5" font-weight="700">${Number(m.motor_load_pct || 0).toFixed(0)}% · ${Number(m.motor_current_a || 0).toFixed(1)} A</text>
+
+    <rect x="488" y="172" width="136" height="34" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="496" y="185" fill="#94a3b8" font-size="8">MOTOR TEMP / VIB</text>
+    <text x="496" y="199" fill="${motorTemp > 130 || vib > 2 ? '#ff8a80' : '#e2e8f0'}" font-size="10" font-weight="700">${motorTemp.toFixed(1)} °C · ${vib.toFixed(2)} g</text>
+
+    <rect x="488" y="214" width="136" height="34" rx="4" fill="#102336" stroke="#2c445c"/>
+    <text x="496" y="227" fill="#94a3b8" font-size="8">OPERATING ENVELOPE</text>
+    <text x="496" y="241" fill="#cbd5e1" font-size="9.5" font-weight="700">${Math.round((pump.ror_min_bpd_60hz || 200) * (hz / 60))}–${Math.round((pump.ror_max_bpd_60hz || 1000) * (hz / 60))} BPD</text>
+  </svg>`;
+}
+
 export function instrumentGraphic(id, value = null, meta = {}) {
   if (id === 'pjm') {
     return buildPjmIsometric(value, meta);
+  }
+  if (id === 'srp') {
+    return shell(
+      `<line x1="25" y1="194" x2="365" y2="194" stroke="#4f7182" stroke-width="3"/>
+      <polygon points="150,194 176,105 202,194" fill="#162e40" stroke="#7ea2b3" stroke-width="2.5"/>
+      <polygon points="62,194 78,150 94,194" fill="#1a3448" stroke="#648395" stroke-width="2"/>
+      <circle cx="78" cy="150" r="24" fill="none" stroke="#456578" stroke-dasharray="4,4"/>
+      <line x1="78" y1="150" x2="96" y2="132" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="96" cy="132" r="9" fill="#294356" stroke="#f59e0b" stroke-width="1.5"/>
+      <line x1="96" y1="132" x2="112" y2="100" stroke="#60a5fa" stroke-width="4" stroke-linecap="round"/>
+      <line x1="112" y1="100" x2="275" y2="112" stroke="url(#teal)" stroke-width="7" stroke-linecap="round"/>
+      <path d="M270 102 Q288 112 272 124" fill="none" stroke="#69e8d6" stroke-width="4"/>
+      <line x1="278" y1="112" x2="278" y2="194" stroke="#cbd5e1" stroke-width="2.5"/>
+      <rect x="270" y="170" width="16" height="24" rx="2" fill="#1d4456" stroke="#74a8b8"/>
+      <rect x="380" y="42" width="110" height="158" rx="6" fill="#0d1e2c" stroke="#3b5e73" stroke-width="1.5"/>
+      <path d="M402 155 C418 112, 462 110, 472 130 C480 148, 430 175, 402 155 Z" fill="#174954" stroke="#4fd1c5" stroke-width="2"/>
+      ${point(176, 105, '4-Bar Beam', 104, 30)}${point(278, 170, 'Rod Load', 238, 30)}${point(438, 140, 'Dynacard', 385, 50)}`
+    );
+  }
+  if (id === 'esp') {
+    return shell(
+      `<line x1="35" y1="74" x2="485" y2="74" stroke="#4f7182" stroke-width="2.5"/>
+      <rect x="44" y="96" width="84" height="92" rx="6" fill="url(#metal)" stroke="#6fb7c2" stroke-width="2"/>
+      <rect x="56" y="110" width="60" height="24" rx="3" fill="#103b44" stroke="#3b9b97"/>
+      <text x="86" y="126" text-anchor="middle" fill="#72f7e4" font-size="10" font-family="Arial">VSD 50 Hz</text>
+      <path d="M128 136 H220 V74 H270 V175" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4,2"/>
+      <rect x="242" y="74" width="84" height="132" rx="5" fill="#0d2231" stroke="#51788c" stroke-width="2"/>
+      <rect x="244" y="118" width="80" height="86" fill="#144457" opacity="0.5"/>
+      <rect x="272" y="98" width="24" height="44" rx="3" fill="url(#teal)" stroke="#8adbd2" stroke-width="1.5"/>
+      <rect x="274" y="144" width="20" height="16" rx="2" fill="#1b3a4b" stroke="#60a5fa"/>
+      <rect x="274" y="162" width="20" height="36" rx="3" fill="#234f63" stroke="#7fb0c0"/>
+      <rect x="266" y="48" width="36" height="26" rx="3" fill="url(#metal)" stroke="#8baab8"/>
+      <line x1="302" y1="60" x2="430" y2="60" stroke="#6fd7ca" stroke-width="4"/>
+      ${point(86, 118, 'VSD Drive', 30, 26)}${point(284, 118, 'Stages / VFM', 340, 82)}${point(284, 178, 'Motor / PIP', 340, 145)}`
+    );
   }
   if (id === 'solar') {
     return shell(

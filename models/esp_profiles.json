@@ -1,0 +1,584 @@
+{
+  "profiles": [
+    {
+      "model": "TE2700",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 5.37,
+      "hydraulic_type": "mixed-flow",
+      "bep_flow_bpd_60hz": 2700,
+      "ror_min_bpd_60hz": 1500,
+      "ror_max_bpd_60hz": 3300,
+      "head_ft_per_stage_60hz": 52.2,
+      "efficiency_pct": 69.2,
+      "bhp_per_stage_60hz": 1.5,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-GE-CATALOG",
+        "SRC-WEB-TE2700-VISCOSITY"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/espartificialliftproductcatalogq2-ge-oil-gaspdf-pdf-free.html",
+        "https://journals.sagepub.com/doi/10.1177/09576509211014974"
+      ],
+      "source_basis": "2015 GE nominal one-stage curve; the peer-reviewed TE2700 test independently reports the same BEP efficiency.",
+      "verification_required": true
+    },
+    {
+      "model": "TE1500",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 5.37,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 1650,
+      "ror_min_bpd_60hz": 800,
+      "ror_max_bpd_60hz": 2250,
+      "head_ft_per_stage_60hz": 55.8,
+      "efficiency_pct": 56.4,
+      "bhp_per_stage_60hz": 1.2,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-GE-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/espartificialliftproductcatalogq2-ge-oil-gaspdf-pdf-free.html"
+      ],
+      "source_basis": "2015 GE nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "TD300",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 350,
+      "ror_min_bpd_60hz": 200,
+      "ror_max_bpd_60hz": 450,
+      "head_ft_per_stage_60hz": 19.0,
+      "efficiency_pct": 45.9,
+      "bhp_per_stage_60hz": 0.11,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-GE-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/espartificialliftproductcatalogq2-ge-oil-gaspdf-pdf-free.html"
+      ],
+      "source_basis": "2015 GE nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "TD460",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 450,
+      "ror_min_bpd_60hz": 300,
+      "ror_max_bpd_60hz": 600,
+      "head_ft_per_stage_60hz": 27.0,
+      "efficiency_pct": 53.0,
+      "bhp_per_stage_60hz": 0.17,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-GE-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/espartificialliftproductcatalogq2-ge-oil-gaspdf-pdf-free.html"
+      ],
+      "source_basis": "2015 GE nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "TD650",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 650,
+      "ror_min_bpd_60hz": 450,
+      "ror_max_bpd_60hz": 800,
+      "head_ft_per_stage_60hz": 27.2,
+      "efficiency_pct": 58.8,
+      "bhp_per_stage_60hz": 0.22,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-GE-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/espartificialliftproductcatalogq2-ge-oil-gaspdf-pdf-free.html"
+      ],
+      "source_basis": "2015 GE nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "TD675",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 725,
+      "ror_min_bpd_60hz": 550,
+      "ror_max_bpd_60hz": 925,
+      "head_ft_per_stage_60hz": 31.4,
+      "efficiency_pct": 54.8,
+      "bhp_per_stage_60hz": 0.31,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-GE-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/espartificialliftproductcatalogq2-ge-oil-gaspdf-pdf-free.html"
+      ],
+      "source_basis": "2015 GE TD675/QPLUS nominal one-stage curve.",
+      "verification_required": true
+    },
+    {
+      "model": "TD850",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 840,
+      "ror_min_bpd_60hz": 550,
+      "ror_max_bpd_60hz": 1020,
+      "head_ft_per_stage_60hz": 28.1,
+      "efficiency_pct": 60.5,
+      "bhp_per_stage_60hz": 0.29,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-GE-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/espartificialliftproductcatalogq2-ge-oil-gaspdf-pdf-free.html"
+      ],
+      "source_basis": "2015 GE nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "TD1000",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 1080,
+      "ror_min_bpd_60hz": 700,
+      "ror_max_bpd_60hz": 1300,
+      "head_ft_per_stage_60hz": 30.5,
+      "efficiency_pct": 63.2,
+      "bhp_per_stage_60hz": 0.38,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-GE-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/espartificialliftproductcatalogq2-ge-oil-gaspdf-pdf-free.html"
+      ],
+      "source_basis": "2015 GE nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "TD1750",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 1750,
+      "ror_min_bpd_60hz": 800,
+      "ror_max_bpd_60hz": 2100,
+      "head_ft_per_stage_60hz": 20.2,
+      "efficiency_pct": 68.9,
+      "bhp_per_stage_60hz": 0.38,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-GE-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/espartificialliftproductcatalogq2-ge-oil-gaspdf-pdf-free.html"
+      ],
+      "source_basis": "2015 GE nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B400-180",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 180,
+      "ror_min_bpd_60hz": 128,
+      "ror_max_bpd_60hz": 279,
+      "head_ft_per_stage_60hz": 31.95,
+      "efficiency_pct": 36.0,
+      "bhp_per_stage_60hz": 0.134,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG",
+        "SRC-WEB-LEVARE-HPS"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html",
+        "https://levare.com/storage/app/uploads/public/64d/a2f/e2c/64da2fe2c81c7373483829.pdf"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; induction-motor operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B400-400",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 400,
+      "ror_min_bpd_60hz": 264,
+      "ror_max_bpd_60hz": 550,
+      "head_ft_per_stage_60hz": 24.62,
+      "efficiency_pct": 45.0,
+      "bhp_per_stage_60hz": 0.17,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B400-500",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 500,
+      "ror_min_bpd_60hz": 325,
+      "ror_max_bpd_60hz": 670,
+      "head_ft_per_stage_60hz": 24.64,
+      "efficiency_pct": 54.0,
+      "bhp_per_stage_60hz": 0.178,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B400-750",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 750,
+      "ror_min_bpd_60hz": 453,
+      "ror_max_bpd_60hz": 943,
+      "head_ft_per_stage_60hz": 32.43,
+      "efficiency_pct": 58.0,
+      "bhp_per_stage_60hz": 0.322,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG",
+        "SRC-WEB-LEVARE-HPS"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html",
+        "https://levare.com/storage/app/uploads/public/64d/a2f/e2c/64da2fe2c81c7373483829.pdf"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B400-1050",
+      "aliases": [
+        "400-1050"
+      ],
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 4.0,
+      "hydraulic_type": "mixed-flow",
+      "bep_flow_bpd_60hz": 1050,
+      "ror_min_bpd_60hz": 400,
+      "ror_max_bpd_60hz": 1650,
+      "head_ft_per_stage_60hz": 25.94,
+      "efficiency_pct": 64.0,
+      "bhp_per_stage_60hz": 0.313,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B400-1250",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 4.0,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 1250,
+      "ror_min_bpd_60hz": 694,
+      "ror_max_bpd_60hz": 1561,
+      "head_ft_per_stage_60hz": 28.56,
+      "efficiency_pct": 65.0,
+      "bhp_per_stage_60hz": 0.424,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve.",
+      "verification_required": true
+    },
+    {
+      "model": "B400-1750",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 4.0,
+      "hydraulic_type": "mixed-flow",
+      "bep_flow_bpd_60hz": 1750,
+      "ror_min_bpd_60hz": 1200,
+      "ror_max_bpd_60hz": 2400,
+      "head_ft_per_stage_60hz": 21.06,
+      "efficiency_pct": 68.0,
+      "bhp_per_stage_60hz": 0.4,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B538-1500",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 5.38,
+      "hydraulic_type": "radial",
+      "bep_flow_bpd_60hz": 1500,
+      "ror_min_bpd_60hz": 800,
+      "ror_max_bpd_60hz": 2400,
+      "head_ft_per_stage_60hz": 60.82,
+      "efficiency_pct": 60.0,
+      "bhp_per_stage_60hz": 1.185,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B538-3600",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 5.38,
+      "hydraulic_type": "mixed-flow",
+      "bep_flow_bpd_60hz": 3600,
+      "ror_min_bpd_60hz": 2400,
+      "ror_max_bpd_60hz": 4600,
+      "head_ft_per_stage_60hz": 49.0,
+      "efficiency_pct": 70.0,
+      "bhp_per_stage_60hz": 1.87,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG",
+        "SRC-WEB-LEVARE-HPS"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html",
+        "https://levare.com/storage/app/uploads/public/64d/a2f/e2c/64da2fe2c81c7373483829.pdf"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B538-5000",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 5.38,
+      "hydraulic_type": "mixed-flow",
+      "bep_flow_bpd_60hz": 5000,
+      "ror_min_bpd_60hz": 3700,
+      "ror_max_bpd_60hz": 6350,
+      "head_ft_per_stage_60hz": 50.7,
+      "efficiency_pct": 69.0,
+      "bhp_per_stage_60hz": 2.71,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG",
+        "SRC-WEB-LEVARE-HPS"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html",
+        "https://levare.com/storage/app/uploads/public/64d/a2f/e2c/64da2fe2c81c7373483829.pdf"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B538-7000",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 5.38,
+      "hydraulic_type": "mixed-flow",
+      "bep_flow_bpd_60hz": 7000,
+      "ror_min_bpd_60hz": 5000,
+      "ror_max_bpd_60hz": 10000,
+      "head_ft_per_stage_60hz": 45.5,
+      "efficiency_pct": 72.0,
+      "bhp_per_stage_60hz": 3.26,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG",
+        "SRC-WEB-LEVARE-HPS"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html",
+        "https://levare.com/storage/app/uploads/public/64d/a2f/e2c/64da2fe2c81c7373483829.pdf"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "B538-9000",
+      "manufacturer": "Borets / Levare",
+      "series_od_in": 5.38,
+      "hydraulic_type": "mixed-flow",
+      "bep_flow_bpd_60hz": 9000,
+      "ror_min_bpd_60hz": 5000,
+      "ror_max_bpd_60hz": 11000,
+      "head_ft_per_stage_60hz": 36.5,
+      "efficiency_pct": 68.0,
+      "bhp_per_stage_60hz": 3.56,
+      "confidence": "medium-high",
+      "match_status": "exact",
+      "source_type": "oem_catalog_mirror",
+      "source_ids": [
+        "SRC-WEB-BORETS-2017-CATALOG"
+      ],
+      "source_urls": [
+        "https://pdfcoffee.com/borets-artificial-lift-technologies-catalog-2017-2-pdf-free.html"
+      ],
+      "source_basis": "2017 Borets nominal one-stage curve; floater operating range.",
+      "verification_required": true
+    },
+    {
+      "model": "400FLEXER",
+      "aliases": [
+        "400FlexER",
+        "FLEX ER",
+        "FLEXER",
+        "FLEXER SSD"
+      ],
+      "manufacturer": "Baker Hughes CENtrilift",
+      "series_od_in": 4.0,
+      "hydraulic_type": "mixed-flow",
+      "bep_flow_bpd_60hz": 1200,
+      "ror_min_bpd_60hz": 50,
+      "ror_max_bpd_60hz": 2900,
+      "head_ft_per_stage_60hz": 19.5,
+      "efficiency_pct": 74.0,
+      "bhp_per_stage_60hz": 0.38,
+      "confidence": "mixed",
+      "match_status": "family-alias",
+      "source_type": "official_oem_specification",
+      "source_ids": [
+        "SRC-WEB-BAKER-FLEXPUMP"
+      ],
+      "source_urls": [
+        "https://dam.bakerhughes.com/m/c6f48613093f7d9e/original/Centrilift-flexpump-series-pumps-slsh-PDF.PDF"
+      ],
+      "source_basis": "Official family sheet publishes ROR, head, efficiency and BHP. Numeric BEP flow is retained as an engineering estimate because the sheet does not publish it.",
+      "verification_required": true,
+      "bep_flow_is_estimated": true
+    },
+    {
+      "model": "400FLEXPUMP10",
+      "aliases": [
+        "FLEX10 SSD",
+        "FLEXSSD10"
+      ],
+      "manufacturer": "Baker Hughes CENtrilift",
+      "series_od_in": 4.0,
+      "hydraulic_type": "mixed-flow",
+      "bep_flow_bpd_60hz": 950,
+      "ror_min_bpd_60hz": 275,
+      "ror_max_bpd_60hz": 1625,
+      "head_ft_per_stage_60hz": 36.0,
+      "efficiency_pct": 65.0,
+      "bhp_per_stage_60hz": 0.33,
+      "confidence": "mixed",
+      "match_status": "family-alias",
+      "source_type": "official_oem_specification",
+      "source_ids": [
+        "SRC-WEB-BAKER-FLEXPUMP"
+      ],
+      "source_urls": [
+        "https://dam.bakerhughes.com/m/c6f48613093f7d9e/original/Centrilift-flexpump-series-pumps-slsh-PDF.PDF"
+      ],
+      "source_basis": "Official family sheet publishes ROR, head, efficiency and BHP. Numeric BEP flow is an engineering estimate pending the exact curve.",
+      "verification_required": true,
+      "bep_flow_is_estimated": true
+    },
+    {
+      "model": "400PMSND",
+      "manufacturer": "GE Oil & Gas / Baker Hughes",
+      "series_od_in": 4.0,
+      "hydraulic_type": "unknown",
+      "bep_flow_bpd_60hz": 1000,
+      "ror_min_bpd_60hz": 500,
+      "ror_max_bpd_60hz": 1600,
+      "head_ft_per_stage_60hz": 22.0,
+      "efficiency_pct": 60.0,
+      "bhp_per_stage_60hz": null,
+      "confidence": "low",
+      "match_status": "unresolved",
+      "source_type": "engineering_fallback",
+      "source_ids": [
+        "SRC-WEB-400PMSND-EQUIPMENT-RECORD"
+      ],
+      "source_urls": [
+        "https://ocdimage.emnrd.nm.gov/Imaging/FileStore/hobbs/WF/251416/30025380710000_17_WF.pdf"
+      ],
+      "source_basis": "The public record confirms the equipment label only. Hydraulic values remain placeholders until the exact pump curve designation is obtained.",
+      "verification_required": true,
+      "bep_flow_is_estimated": true
+    }
+  ]
+}
