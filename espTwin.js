@@ -486,15 +486,16 @@ class EspWellSimulator {
     const voltage = refV * ratio;
     const current = refI * ratio;
 
-    const whp = this.asset.reference_wellhead_pressure_psi ?? 150.0;
-    const flp = this.asset.reference_flowline_pressure_psi ?? whp * 0.85;
+    const whp = (this.asset.reference_wellhead_pressure_psi ?? 0) > 0 ? this.asset.reference_wellhead_pressure_psi : 150.0;
+    const flp = (this.asset.reference_flowline_pressure_psi ?? 0) > 0 ? this.asset.reference_flowline_pressure_psi : whp * 0.85;
     const intakeTemp = this.asset.reference_intake_temperature_c ?? 65.0;
     const refMotorTemp = this.asset.reference_motor_temperature_c ?? 85.0;
     const motorTemp = refMotorTemp + 18.0 * (ratio ** 2 - 1.0);
     const vibration = this.asset.reference_vibration_g_rms ?? 0.12;
     const casing = this.asset.reference_casing_pressure_psi ?? 50.0;
 
-    const flow = this.profile.bep_flow_bpd_60hz * (f / 60.0);
+    // Parity with ESP-Simulator/src/esp_simulator/engine.py:204 (ratio = f / reference_f)
+    const flow = this.profile.bep_flow_bpd_60hz * ratio;
     const pf = this.asset.motor_power_factor || 0.86;
     const fluidLevel = Math.max(0.0, pip / (0.433 * (this.asset.fluid_specific_gravity || 0.98)));
     const inputKw = (Math.sqrt(3.0) * voltage * current * pf) / 1000.0;
@@ -792,6 +793,37 @@ class EspWellSimulator {
     });
     if (this.history.length > 120) this.history.shift();
     return this.latestTelemetry;
+  }
+
+  toV3MqttPayload() {
+    const t = this.latestTelemetry;
+    if (!t) return null;
+    const m = t.measurements || {};
+    return {
+      schema_version: '1.0.0',
+      message_type: 'esp_telemetry',
+      timestamp: t.timestamp,
+      well_id: t.well_id,
+      operating_state: t.operating_state,
+      trip_cause: t.trip_cause || null,
+      measurements: {
+        intake_pressure_psi: m.intake_pressure_psi ?? null,
+        discharge_pressure_psi: m.discharge_pressure_psi ?? null,
+        motor_current_a: m.motor_current_a ?? null,
+        motor_voltage_v: m.motor_voltage_v ?? null,
+        frequency_hz: m.frequency_hz ?? null,
+        motor_temperature_c: m.motor_temperature_c ?? null,
+        intake_temperature_c: m.intake_temperature_c ?? null,
+        vibration_g_rms: m.vibration_g_rms ?? null,
+        flow_bpd: m.flow_bpd ?? null,
+        wellhead_pressure_psi: m.wellhead_pressure_psi ?? null,
+        flowline_pressure_psi: m.flowline_pressure_psi ?? null,
+        casing_pressure_psi: m.casing_pressure_psi ?? null,
+        voltage_imbalance_pct: m.voltage_imbalance_pct ?? null,
+        current_imbalance_pct: m.current_imbalance_pct ?? null,
+        pump_intake_gas_volume_fraction_pct: m.pump_intake_gas_volume_fraction_pct ?? null,
+      },
+    };
   }
 
   startScenario(name, durationS = 180, severity = 1.0, source = 'manual') {
@@ -1116,6 +1148,7 @@ export class EspFleetTwin {
     return {
       well_id: w.asset.well_id,
       telemetry: w.latestTelemetry,
+      telemetry_v3: w.toV3MqttPayload(),
       vfm: w.latestVfm,
       equipment: w.equipmentConfiguration(),
       engineering: w.engineeringInputs(),
@@ -1181,6 +1214,20 @@ export class EspFleetTwin {
   getTelemetrySample(wellId = null) {
     const w = this.getWell(wellId || this.selectedWellId);
     return w?.latestTelemetry || null;
+  }
+
+  getV3TelemetrySample(wellId = null) {
+    const w = this.getWell(wellId || this.selectedWellId);
+    return w?.toV3MqttPayload() || null;
+  }
+
+  getAllV3TelemetrySamples() {
+    const samples = [];
+    for (const w of this.wells.values()) {
+      const p = w.toV3MqttPayload();
+      if (p) samples.push(p);
+    }
+    return samples;
   }
 }
 

@@ -444,9 +444,23 @@ async function tick() {
       for (const client of wsClients.get(id)) if (client.writable) client.write(wsFrame(event));
     }
     if (config.protocol === 'MQTT') {
-      publish(`mastertwinex/${id}/telemetry`, event);
-      if (id === 'esp' && event.well_id) publish(`mastertwinex/esp/${event.well_id}/telemetry`, event);
-      if (id === 'srp' && event.asset_id) publish(`mastertwinex/srp/${event.asset_id}/telemetry`, event);
+      if (id === 'esp') {
+        const espBase = String(process.env.ESP_MQTT_BASE_TOPIC || 'mastertwinex/esp').replace(/\/+$/, '');
+        const strictV3 = /^(true|1|yes)$/i.test(String(process.env.ESP_MQTT_STRICT_V3 || ''));
+        const allWells = /^(true|1|yes)$/i.test(String(process.env.ESP_MQTT_ALL_WELLS || ''));
+        if (allWells) {
+          for (const sampleV3 of espTwin.getAllV3TelemetrySamples()) {
+            publish(`${espBase}/${sampleV3.well_id}/telemetry`, sampleV3);
+          }
+        } else {
+          const payload = strictV3 ? (espTwin.getV3TelemetrySample(event.well_id) || event) : event;
+          publish(`mastertwinex/${id}/telemetry`, event);
+          if (payload.well_id) publish(`${espBase}/${payload.well_id}/telemetry`, payload);
+        }
+      } else {
+        publish(`mastertwinex/${id}/telemetry`, event);
+        if (id === 'srp' && event.asset_id) publish(`mastertwinex/srp/${event.asset_id}/telemetry`, event);
+      }
     }
     if (config.protocol === 'WP500 Ingest' && (id === 'pjm' || id === 'esp' || id === 'srp')) {
       try {
