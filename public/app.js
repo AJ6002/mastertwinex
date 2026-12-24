@@ -37,45 +37,26 @@ const catalog = {
     ],
     source: 'PJME (2002-2018) + Open-Meteo ERA5 (PHL/EWR/DCA)',
   },
-  solar: {
-    name: 'Solar Array Twin',
-    owner: 'Solar Analytics',
-    icon: '☀️',
-    kind: 'RENEWABLE ENERGY',
-    dataset: 'solar_generation_weather_prepared.parquet',
-    description: 'Solar plant generation and weather conditions across two plants.',
-    unit: 'kW',
-    base: 650,
-    amplitude: 420,
-    parameters: ['AC power', 'DC power', 'Irradiance', 'Ambient temperature', 'Cell temperature', 'Inverter efficiency', 'Energy'],
-    sensors: ['Inverter', 'Irradiance', 'Temperature'],
-    scenarios: [
-      { id: 'clear', name: 'Clear sky' },
-      { id: 'cloud', name: 'Cloud cover' },
-      { id: 'temp', name: 'High temperature' },
-      { id: 'loss', name: 'Inverter loss' },
-    ],
-    source: 's3://ai-cx-data-833423911271/solar-analytics/prepared/solar/v1/',
-  },
   metro: {
     name: 'MetroPT-3 Compressor',
     owner: 'Metro do Porto',
     icon: '🚆',
-    kind: 'INDUSTRIAL IOT',
+    kind: 'INDUSTRIAL IOT · 15 SIG',
     dataset: 'metropt3_1min_prepared.csv',
-    description: 'Train air compressor telemetry with labeled failure events.',
+    description: 'APU-01 train air compressor physics twin (1-s ODE → 1-min avg, verified COMP/MPG active-low polarity).',
     unit: 'bar',
-    base: 8,
-    amplitude: 1.4,
-    parameters: ['Reservoirs', 'TP3', 'Motor_current', 'Oil_temperature', 'Flowmeter', 'COMP', 'Leak flow'],
+    base: 8.9,
+    amplitude: 0.9,
+    parameters: ['Reservoirs', 'TP3', 'TP2', 'H1', 'DV_pressure', 'Oil_temperature', 'Motor_current', 'COMP', 'DV_eletric', 'Towers', 'MPG', 'LPS', 'Pressure_switch', 'Oil_level', 'Caudal_impulses'],
     sensors: ['Air pressure', 'Motor current', 'Oil temp'],
     scenarios: [
       { id: 'normal', name: 'Normal operation' },
-      { id: 'leak', name: 'Air leak' },
-      { id: 'heat', name: 'Overheating' },
-      { id: 'fault', name: 'Compressor fault' },
+      { id: 'air_leak_gradual', name: 'Gradual air leak' },
+      { id: 'air_leak_severe', name: 'Severe air leak' },
+      { id: 'overheating', name: 'Overheating' },
+      { id: 'compressor_fault', name: 'Compressor fault' },
     ],
-    source: 's3://ai-cx-data-833423911271/metro-do-porto/prepared/metropt3/v1/',
+    source: 'metro_apu01_2020-04-17T06_2020-04-18T06.jsonl',
   },
 };
 
@@ -140,6 +121,17 @@ const state = {
   wp500Insecure: true,
   wp500LastStatus: null,
   pollTimer: null,
+  metro: {
+    summary: null,
+    history: [],
+    ingestStats: null,
+    url: 'https://192.168.1.37:8443',
+    slot: 'slot_apu_01_air_leak_detector',
+    token: '',
+    insecure: true,
+    batchSize: 10,
+    lastStatus: null,
+  },
   esp: {
     tab: 'l1',
     selectedWell: 'AF-201',
@@ -191,7 +183,7 @@ function landing() {
   state.id = null;
   document.querySelector('#selected-brand').classList.add('hidden');
   const renderCard = ([id, x], isMulti = false) => `<button class="card" data-id="${id}"><span class="corner ${isMulti ? 'multi' : ''}">${x.kind}</span><div class="illustration"><span class="art-grid"></span><span class="instrument-art">${instrumentGraphic(id)}</span></div><h2>${x.name}</h2><p>${x.description}</p><div class="card-foot"><span class="dataset-tag" title="${x.dataset}">◫ &nbsp;${x.dataset}</span><span>OPEN TWIN →</span></div></button>`;
-  app.innerHTML = `<div class="landing"><div class="intro"><div><div class="eyebrow">CONNECTED INTELLIGENCE / DIGITAL TWINS</div><h1>Instrument digital twins</h1><p>Select a uni-asset or multi-asset digital twin to explore live telemetry, equipment GGLs, causal scenarios, and protocol outputs.</p></div><input class="search" id="search" placeholder="⌕  Search instruments..."></div><div class="section-title"><span>UNI-ASSET DIGITAL TWINS</span><span>03 DIGITAL TWINS</span></div><div class="cards" id="cards">${Object.entries(catalog).map(e => renderCard(e, false)).join('')}</div><div class="section-title"><span>MULTI-ASSET DIGITAL TWINS</span><span>02 DIGITAL TWINS · REAL SITE FLEETS</span></div><div class="cards-multi" id="cards-multi">${Object.entries(multiCatalog).map(e => renderCard(e, true)).join('')}</div><div class="landing-strip"><div class="strip-item"><b>T2</b><span>Open-Meteo CDD/HDD<br>weather physics on PJM</span></div><div class="strip-item"><b>130+</b><span>Live SRP &amp; ESP assets<br>with Make-Model GGL</span></div><div class="strip-item"><b>5 Proto</b><span>REST, TCP/IP, MQTT,<br>WebSocket &amp; WP500</span></div></div></div>`;
+  app.innerHTML = `<div class="landing"><div class="intro"><div><div class="eyebrow">CONNECTED INTELLIGENCE / DIGITAL TWINS</div><h1>Instrument digital twins</h1><p>Select a uni-asset or multi-asset digital twin to explore live telemetry, equipment GGLs, causal scenarios, and protocol outputs.</p></div><input class="search" id="search" placeholder="⌕  Search instruments..."></div><div class="section-title"><span>UNI-ASSET DIGITAL TWINS</span><span>02 DIGITAL TWINS</span></div><div class="cards" id="cards">${Object.entries(catalog).map(e => renderCard(e, false)).join('')}</div><div class="section-title"><span>MULTI-ASSET DIGITAL TWINS</span><span>02 DIGITAL TWINS · REAL SITE FLEETS</span></div><div class="cards-multi" id="cards-multi">${Object.entries(multiCatalog).map(e => renderCard(e, true)).join('')}</div><div class="landing-strip"><div class="strip-item"><b>T2</b><span>Open-Meteo CDD/HDD<br>weather physics on PJM</span></div><div class="strip-item"><b>130+</b><span>Live SRP &amp; ESP assets<br>with Make-Model GGL</span></div><div class="strip-item"><b>5 Proto</b><span>REST, TCP/IP, MQTT,<br>WebSocket &amp; WP500</span></div></div></div>`;
   document.querySelectorAll('.card').forEach(b => (b.onclick = () => openTwin(b.dataset.id)));
   document.querySelector('#search').oninput = e =>
     document.querySelectorAll('.card').forEach(c => (c.hidden = !c.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
@@ -952,8 +944,262 @@ function multiCtx() {
   return { app, state, esc, fmt, landing, syncOutput, toast };
 }
 
+function renderMetroOps() {
+  const s = state.metro.summary;
+  const ing = state.metro.ingestStats;
+  const latest = s?.latest || {};
+  const rows = (ing?.rows || []).slice().reverse().slice(0, 25);
+  const leakOpen = Boolean(ing?.leak_01_open);
+  const score = ing?.last_anomaly_score;
+  const health = ing?.health || 'IDLE';
+  const healthCls = health === 'OK' ? 'ok' : health === 'IDLE' ? 'muted' : 'crit';
+  const scenList = s?.scenarios || catalog.metro.scenarios;
+  const activeScenId = s?.active_scenario?.id || 'normal';
+  const activeParam = catalog.metro.parameters.includes(state.parameter) ? state.parameter : 'Reservoirs';
+  const sigPairs = catalog.metro.parameters.map(k => [k, latest[k]]);
+
+  document.querySelector('#selected-brand').innerHTML = `<span>${catalog.metro.icon}</span>${catalog.metro.name}`;
+  document.querySelector('#selected-brand').classList.remove('hidden');
+
+  app.innerHTML = `<div class="workspace pjm-ops-shell">
+    <aside class="side">
+      <button class="back" id="back">← &nbsp; ALL INSTRUMENTS</button>
+      <div class="instrument-label"><span class="emoji">${catalog.metro.icon}</span><div><b>APU-01 Compressor</b><small>MetroPT-3 · 1s/60s avg</small></div></div>
+      <div class="side-heading">SIGNAL TRACE</div>
+      <div id="metro-params">${catalog.metro.parameters.map(p => `<button class="parameter ${p === activeParam ? 'active' : ''}" data-mparam="${esc(p)}"><span>${esc(p)}</span><i>${latest[p] != null ? fmt(latest[p], 2) : '—'}</i></button>`).join('')}</div>
+      <div class="side-heading">EXPORT</div>
+      <a class="small-btn" href="/api/metro/export.jsonl?n=1000" download="metro_apu01_generated.jsonl" style="display:block;text-decoration:none;text-align:center;margin-bottom:8px">EXPORT JSONL</a>
+      <button class="small-btn" id="metro-step-60" style="width:100%;margin-bottom:8px">ADVANCE +60 MIN</button>
+      <button class="small-btn" id="metro-reset" style="width:100%">RESET TWIN</button>
+    </aside>
+    <section class="workspace-main pjm-ops-main">
+      <div class="breadcrumbs">INSTRUMENTS &nbsp; / &nbsp; <span>METROPT-3 COMPRESSOR (APU-01)</span></div>
+      <div class="work-title"><div><h1>MetroPT-3 APU-01 Physics Twin</h1><p>15 real signals · COMP/MPG active-low, DV_eletric active-high · offline &amp; WP500 ingest ready.</p></div><span class="status-pill">${esc(latest.operating_state || 'READY')}</span></div>
+
+      ${leakOpen ? `<div class="isa-alarm crit"><b>[ALARM] LEAK-01</b> — Leak score crossed 0.9984 for ${ing?.consecutive_anomalies} consecutive minutes. <span>Action: Check the air circuit and drain valve.</span></div>` : ing?.health === 'INGEST_AUTH_FAIL' ? `<div class="isa-alarm crit"><b>[AUTH] INGEST_AUTH_FAIL</b> — WP500 rejected bearer token (401/403). Stream stopped safely.</div>` : ing?.health === 'INGEST_REJECTED_422' ? `<div class="isa-alarm high"><b>[FEED] INGEST_REJECTED_422</b> — ${esc(ing.last_error || '')}</div>` : `<div class="isa-alarm ok"><b>NORMAL</b> — No active LEAK-01 alert. Alert line: 0.9984 (opens after 3 bad results).</div>`}
+
+      <div class="isa-kpi-grid" style="margin-top:12px">
+        <div class="isa-card ${latest.LPS > 0 ? 'crit' : 'ok'}">
+          <div class="isa-label">AIR TANK (RESERVOIRS)</div>
+          <div class="isa-val">${latest.Reservoirs != null ? fmt(latest.Reservoirs, 2) : '—'} <small>bar</small></div>
+          <div class="isa-sub">TP2: ${latest.TP2 != null ? fmt(latest.TP2, 2) : '—'} · H1: ${latest.H1 != null ? fmt(latest.H1, 2) : '—'} · LPS: ${latest.LPS ?? '—'}</div>
+        </div>
+        <div class="isa-card ${leakOpen ? 'crit' : score != null && score >= 0.9984 ? 'high' : 'ok'}">
+          <div class="isa-label">LEAK SCORE (WP500)</div>
+          <div class="isa-val">${score != null ? score.toFixed(4) : '—'}</div>
+          <div class="isa-sub">Threshold: 0.9984 · Consec: <b>${ing?.consecutive_anomalies ?? 0}</b> · LEAK-01: <b>${leakOpen ? 'OPEN' : 'OK'}</b></div>
+        </div>
+        <div class="isa-card ${(latest.Oil_temperature ?? 0) > 76.3 ? 'high' : 'ok'}">
+          <div class="isa-label">OIL TEMP / CURRENT</div>
+          <div class="isa-val">${latest.Oil_temperature != null ? fmt(latest.Oil_temperature, 1) : '—'} <small>°C</small></div>
+          <div class="isa-sub">Motor: ${latest.Motor_current != null ? fmt(latest.Motor_current, 2) : '—'} A · Duty: ${Math.round((latest.duty_cycle ?? 0) * 100)}%</div>
+        </div>
+        <div class="isa-card ${healthCls}">
+          <div class="isa-label">WP500 FEED HEALTH</div>
+          <div class="isa-val" style="font-size:18px">${esc(health)}</div>
+          <div class="isa-sub">OK: <b>${ing?.accepted ?? 0}</b> · 422: <b>${ing?.rejected_422 ?? 0}</b> · Auth: <b>${ing?.auth_errors ?? 0}</b></div>
+          <div class="isa-sub">Latency: <b>${ing?.avg_latency_ms != null ? ing.avg_latency_ms + ' ms' : '—'}</b></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="panel-head"><h3>APU-01 isometric schematic</h3><span class="panel-note">${leakOpen ? 'LEAK-01 OPEN' : esc(latest.operating_state || 'NORMAL')}</span></div>
+        <div class="twin-stage pjm-iso-stage"><span class="twin-object pjm-iso-obj">${instrumentGraphic('metro', latest, { leakOpen })}</span></div>
+        <div class="twin-caption">Motor → V-twin compressor → Air cooler → Dual dryer towers → FRL → Air reservoir tank → Control cabinet.</div>
+      </div>
+
+      <div class="isa-two-col" style="margin-top:14px">
+        <div class="panel">
+          <div class="panel-head"><h3>${esc(activeParam)} trace</h3><span class="panel-note">LAST ${state.metro.history.length} SIM MIN</span></div>
+          <div class="chart-wrap"><canvas id="chart"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Scenarios</h3><span class="panel-note">LEAK ${latest.leak_flow_m3_min ?? '0.02'} m³/min</span></div>
+          <div class="scenario-list">${scenList.map(sc => `<button class="scenario ${sc.id === activeScenId ? 'active' : ''}" data-mscen="${esc(sc.id)}"><span>${esc(sc.name)}</span><small>${sc.id === activeScenId ? 'ACTIVE' : 'APPLY'}</small></button>`).join('')}</div>
+        </div>
+      </div>
+
+      <div class="isa-two-col" style="margin-top:14px">
+        <div class="panel">
+          <div class="panel-head"><h3>WP500 HTTP Ingest (15 flat signals)</h3><span class="panel-note">BATCH ${state.metro.batchSize} MIN/S</span></div>
+          <label class="field-label" for="m-url">Device URL</label>
+          <input class="select" id="m-url" value="${esc(state.metro.url)}" placeholder="https://192.168.1.37:8443">
+          <label class="field-label" for="m-slot">Slot ID</label>
+          <input class="select" id="m-slot" value="${esc(state.metro.slot)}" placeholder="slot_apu_01_air_leak_detector">
+          <label class="field-label" for="m-tok">Ingest token ${state.envTokenSet ? '(env set — optional)' : '(in-memory only, never saved)'}</label>
+          <input class="select" id="m-tok" type="password" value="${esc(state.metro.token)}" placeholder="Paste bearer token">
+          <label class="field-label" for="m-speed">Stream speed: <b id="m-speed-lbl">${state.metro.batchSize}</b> sim min/s</label>
+          <input type="range" id="m-speed" min="1" max="20" step="1" value="${state.metro.batchSize}" class="isa-slider">
+          <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;margin:8px 0">
+            <input type="checkbox" id="m-insecure" ${state.metro.insecure ? 'checked' : ''}> Accept self-signed cert
+          </label>
+          <div style="display:flex;gap:8px">
+            <button class="small-btn" id="m-warmup" style="flex:1">SEND 360-MIN WARM-UP BURST</button>
+            <button class="activate" id="m-activate" style="flex:1;margin-top:0">${state.active ? 'STOP STREAM' : 'START LIVE STREAM'}</button>
+          </div>
+          ${state.metro.lastStatus ? `<div class="notice">${esc(state.metro.lastStatus)}</div>` : ''}
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Live 15-signal readout</h3><span class="panel-note">${esc(latest.timestamp_utc || '—')}</span></div>
+          <div class="physics-signals" style="grid-template-columns:repeat(3,minmax(0,1fr))">${sigPairs.map(([k, v]) => `<div><small>${esc(k)}</small><b>${v != null ? fmt(v, 3) : '—'}</b></div>`).join('')}</div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="panel-head"><h3>Recent Metro ingest log (${ing?.count ?? 0})</h3><div style="display:flex;gap:8px"><a class="small-btn" href="/api/metro/ingest-log.csv" download="metro_wp500_ingest_log.csv" style="text-decoration:none">EXPORT INGEST CSV</a><button class="small-btn" id="m-clear-log">CLEAR</button></div></div>
+        <div style="overflow-x:auto">
+          <table class="isa-table">
+            <thead><tr><th>Timestamp (UTC)</th><th>Scenario</th><th>Leak m³/m</th><th>Res bar</th><th>DV_p</th><th>Oil °C</th><th>I A</th><th>COMP/DV_e</th><th>Score</th><th>Anom</th><th>HTTP</th></tr></thead>
+            <tbody>${rows.length ? rows.map(r => `<tr>
+              <td>${esc(r.timestamp_utc)}</td><td>${esc(r.scenario)}</td><td>${r.leak_flow_m3_min ?? '—'}</td>
+              <td>${r.Reservoirs != null ? fmt(r.Reservoirs, 2) : '—'}</td><td>${r.DV_pressure != null ? fmt(r.DV_pressure, 2) : '—'}</td>
+              <td>${r.Oil_temperature != null ? fmt(r.Oil_temperature, 1) : '—'}</td><td>${r.Motor_current != null ? fmt(r.Motor_current, 2) : '—'}</td>
+              <td>${r.COMP ?? '—'}/${r.DV_eletric ?? '—'}</td>
+              <td>${r.anomaly_score != null ? r.anomaly_score.toFixed(4) : '—'}</td>
+              <td class="${r.is_anomaly ? 'bad' : 'good'}">${r.is_anomaly == null ? '—' : r.is_anomaly ? 'YES' : 'no'}</td>
+              <td class="${r.http_status >= 400 || r.http_status === 0 ? 'bad' : 'good'}">${r.http_status}</td>
+            </tr>`).join('') : '<tr><td colspan="11" style="color:#64748b">No Metro ingest calls recorded yet.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>`;
+
+  document.querySelector('#back').onclick = landing;
+  document.querySelectorAll('[data-mparam]').forEach(b => (b.onclick = () => { state.parameter = b.dataset.mparam; renderMetroOps(); }));
+  document.querySelectorAll('[data-mscen]').forEach(b => (b.onclick = async () => {
+    try {
+      const r = await fetch('/api/metro/scenario', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scenario: b.dataset.mscen }) });
+      if (!r.ok) throw Error((await r.json()).error || 'Scenario failed');
+      await refreshMetro();
+    } catch (e) { toast(e.message); }
+  }));
+  document.querySelector('#metro-step-60').onclick = async () => {
+    await fetch('/api/metro/step', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ count: 60 }) });
+    await refreshMetro();
+  };
+  document.querySelector('#metro-reset').onclick = async () => {
+    await fetch('/api/metro/reset', { method: 'POST' });
+    await refreshMetro();
+  };
+  document.querySelector('#m-url').oninput = e => (state.metro.url = e.target.value);
+  document.querySelector('#m-slot').oninput = e => (state.metro.slot = e.target.value);
+  document.querySelector('#m-tok').oninput = e => (state.metro.token = e.target.value);
+  document.querySelector('#m-insecure').onchange = e => (state.metro.insecure = e.target.checked);
+  document.querySelector('#m-speed').oninput = e => {
+    state.metro.batchSize = Number(e.target.value);
+    document.querySelector('#m-speed-lbl').textContent = e.target.value;
+  };
+  document.querySelector('#m-warmup').onclick = async () => {
+    try {
+      state.metro.lastStatus = 'Sending 360-min warm-up burst...';
+      renderMetroOps();
+      const r = await fetch('/api/wp500/send-warmup', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ instrument: 'metro', deviceUrl: state.metro.url, slotId: state.metro.slot, token: state.metro.token, insecure: state.metro.insecure, count: 360 }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error || 'Warm-up failed');
+      state.metro.lastStatus = `Sent ${d.sent} min · HTTP ${d.wp500_status} · ${d.latency_ms ?? '?'} ms`;
+      await refreshMetro();
+    } catch (e) {
+      state.metro.lastStatus = `Error: ${e.message}`;
+      renderMetroOps();
+      toast(e.message);
+    }
+  };
+  document.querySelector('#m-activate').onclick = async () => {
+    try {
+      const next = !state.active;
+      const r = await fetch('/api/output/metro', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          active: next,
+          protocol: 'WP500 Ingest',
+          deviceUrl: state.metro.url,
+          slotId: state.metro.slot,
+          token: state.metro.token,
+          insecure: state.metro.insecure,
+          batchSize: state.metro.batchSize,
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error || 'Could not configure Metro output');
+      state.active = Boolean(d.active);
+      await refreshMetro();
+    } catch (e) { toast(e.message); }
+  };
+  document.querySelector('#m-clear-log').onclick = async () => {
+    await fetch('/api/metro/ingest-log/clear', { method: 'POST' });
+    await refreshMetro();
+  };
+
+  const canvas = document.querySelector('#chart');
+  if (canvas && state.metro.history.length >= 2) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    const c = canvas.getContext('2d');
+    c.scale(dpr, dpr);
+    const w = rect.width;
+    const h = rect.height;
+    const pad = { l: 43, r: 14, t: 16, b: 24 };
+    const data = state.metro.history.map(r => Number(r[activeParam])).filter(Number.isFinite);
+    if (data.length >= 2) {
+      let min = Math.min(...data);
+      let max = Math.max(...data);
+      if (min === max) { min -= 0.5; max += 0.5; }
+      const sp = max - min;
+      min -= sp * 0.12;
+      max += sp * 0.12;
+      const px = i => pad.l + (i * (w - pad.l - pad.r)) / (data.length - 1);
+      const py = v => pad.t + ((max - v) * (h - pad.t - pad.b)) / (max - min);
+      c.beginPath();
+      data.forEach((v, i) => (i ? c.lineTo(px(i), py(v)) : c.moveTo(px(i), py(v))));
+      c.strokeStyle = '#48d8c4';
+      c.lineWidth = 2;
+      c.stroke();
+      c.fillStyle = '#64748b';
+      c.font = '10px DM Sans';
+      c.fillText(fmt(max, 2), 3, pad.t + 6);
+      c.fillText(fmt(min, 2), 3, h - pad.b);
+    }
+  }
+}
+
+async function refreshMetro() {
+  if (state.id !== 'metro') return;
+  try {
+    const [sRes, hRes, stRes, logRes] = await Promise.all([
+      fetch('/api/metro/twin', { cache: 'no-store' }),
+      fetch('/api/metro/history?n=360', { cache: 'no-store' }),
+      fetch('/api/output/metro', { cache: 'no-store' }),
+      fetch('/api/metro/ingest-log?limit=200', { cache: 'no-store' }),
+    ]);
+    state.metro.summary = await sRes.json();
+    state.metro.history = (await hRes.json()).rows || [];
+    const st = await stRes.json();
+    state.envTokenSet = Boolean(st.envTokenSet);
+    state.active = Boolean(st.active);
+    if (st.batchSize) state.metro.batchSize = st.batchSize;
+    state.metro.ingestStats = await logRes.json();
+    if (st.lastIngest) {
+      state.metro.lastStatus = st.lastIngest.error
+        ? `Err: ${st.lastIngest.error}`
+        : `HTTP ${st.lastIngest.status} · batch ${st.lastIngest.batch ?? 1} · ${st.lastIngest.latencyMs ?? '?'} ms`;
+    }
+    if (!isUiBusy()) renderMetroOps();
+  } catch (e) {
+    toast(`Metro twin refresh error: ${e.message}`);
+  }
+}
+
 function render() {
   if (state.id === 'pjm') return renderPjmOps();
+  if (state.id === 'metro') return renderMetroOps();
   if (state.id === 'esp') return renderEspWorkspace(multiCtx());
   if (state.id === 'srp') return renderSrpWorkspace(multiCtx());
   return renderLegacy();
@@ -1158,6 +1404,11 @@ async function openTwin(id) {
     await refreshPjm();
     state.pollTimer = setInterval(() => {
       if (state.active && state.id === 'pjm') refreshPjm();
+    }, 1500);
+  } else if (id === 'metro') {
+    await refreshMetro();
+    state.pollTimer = setInterval(() => {
+      if (state.active && state.id === 'metro') refreshMetro();
     }, 1500);
   } else if (id === 'esp') {
     const refreshEsp = async () => {

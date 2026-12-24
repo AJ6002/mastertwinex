@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { PjmCalibratedTwin } from './pjmTwin.js';
 import { TwinRegisterDb } from './registerDb.js';
 import { physicsTwins } from './physicsTwins.js';
+import { metroTwin } from './metroTwin.js';
 import { espTwin } from './espTwin.js';
 import { srpTwin } from './srpTwin.js';
 
@@ -21,7 +22,7 @@ export const registerDb = new TwinRegisterDb();
 export const pjmTwin = new PjmCalibratedTwin(null, {
   onRow: (entry, meta) => registerDb.logGeneratedRow(entry, meta),
 });
-export { espTwin, srpTwin };
+export { metroTwin, espTwin, srpTwin };
 for(const twin of Object.values(physicsTwins))twin.step();
 setInterval(()=>{for(const twin of Object.values(physicsTwins))twin.step();espTwin.stepAll(1.0);},1000);
 setInterval(()=>{srpTwin.tick(0.2);},200);
@@ -194,6 +195,203 @@ export function clearIngestLog() {
   return { cleared: true };
 }
 
+// Isolated MetroPT-3 (APU-01) anomaly ingest ring buffer & counters
+const METRO_ALERT_THRESHOLD = 0.9984;
+const metroIngestLog = [];
+const metroIngestCounters = {
+  accepted: 0,
+  rejected_422: 0,
+  auth_errors: 0,
+  other_errors: 0,
+  total_latency_ms: 0,
+  latency_samples: 0,
+  last_success_at: null,
+  last_error: null,
+  last_auth_fail: false,
+  last_anomaly_score: null,
+  last_is_anomaly: null,
+  last_zscore_score: null,
+  consecutive_anomalies: 0,
+  leak_01_open: false,
+};
+
+function extractMetroScores(reply) {
+  if (!reply || typeof reply !== 'object') {
+    return { anomaly_score: null, is_anomaly: null, zscore_score: null };
+  }
+  const src =
+    reply.scores && typeof reply.scores === 'object'
+      ? reply.scores
+      : reply.score && typeof reply.score === 'object'
+      ? reply.score
+      : reply.result && typeof reply.result === 'object'
+      ? reply.result
+      : reply;
+  const numOrNull = v => (typeof v === 'number' && Number.isFinite(v) ? Number(v.toFixed(6)) : null);
+  const anomaly_score = numOrNull(src.anomaly_score ?? reply.anomaly_score ?? (typeof reply.score === 'number' ? reply.score : undefined));
+  const zscore_score = numOrNull(src.zscore_score ?? reply.zscore_score);
+  const rawAnom = src.is_anomaly ?? reply.is_anomaly ?? reply.alert;
+  const is_anomaly =
+    typeof rawAnom === 'boolean'
+      ? rawAnom
+      : anomaly_score !== null
+      ? anomaly_score >= METRO_ALERT_THRESHOLD
+      : null;
+  return { anomaly_score, is_anomaly, zscore_score };
+}
+
+export function recordMetroIngestResult({ entry, httpStatus, reply, latencyMs, error }) {
+  const { anomaly_score, is_anomaly, zscore_score } = extractMetroScores(reply);
+
+  if (httpStatus >= 200 && httpStatus < 300) {
+    metroIngestCounters.accepted += 1;
+    metroIngestCounters.last_success_at = new Date().toISOString();
+    metroIngestCounters.last_auth_fail = false;
+    metroIngestCounters.last_error = null;
+    if (anomaly_score !== null) metroIngestCounters.last_anomaly_score = anomaly_score;
+    if (zscore_score !== null) metroIngestCounters.last_zscore_score = zscore_score;
+    if (is_anomaly !== null) {
+      metroIngestCounters.last_is_anomaly = is_anomaly;
+      if (is_anomaly) {
+        metroIngestCounters.consecutive_anomalies += 1;
+        if (metroIngestCounters.consecutive_anomalies >= 3) metroIngestCounters.leak_01_open = true;
+      } else {
+        metroIngestCounters.consecutive_anomalies = 0;
+        metroIngestCounters.leak_01_open = false;
+      }
+    }
+  } else if (httpStatus === 401 || httpStatus === 403) {
+    metroIngestCounters.auth_errors += 1;
+    metroIngestCounters.last_auth_fail = true;
+    metroIngestCounters.last_error = error || `HTTP ${httpStatus} Unauthorized`;
+  } else if (httpStatus === 422) {
+    metroIngestCounters.rejected_422 += 1;
+    const detail = Array.isArray(reply?.errors)
+      ? reply.errors.map(e => `${e.field || e.name || 'field'}: ${e.reason || e.message || 'rejected'}`).join('; ')
+      : reply?.message || reply?.detail || error || 'HTTP 422 rejected';
+    metroIngestCounters.last_error = detail;
+  } else {
+    metroIngestCounters.other_errors += 1;
+    metroIngestCounters.last_error = error || `HTTP ${httpStatus}`;
+  }
+
+  if (typeof latencyMs === 'number' && Number.isFinite(latencyMs)) {
+    metroIngestCounters.total_latency_ms += latencyMs;
+    metroIngestCounters.latency_samples += 1;
+  }
+
+  metroIngestLog.push({
+    timestamp_utc: entry?.timestamp_utc || new Date().toISOString(),
+    scenario: entry?.scenario || 'normal',
+    leak_flow_m3_min: entry?.leak_flow_m3_min ?? null,
+    Reservoirs: entry?.Reservoirs ?? null,
+    TP2: entry?.TP2 ?? null,
+    H1: entry?.H1 ?? null,
+    DV_pressure: entry?.DV_pressure ?? null,
+    Oil_temperature: entry?.Oil_temperature ?? null,
+    Motor_current: entry?.Motor_current ?? null,
+    COMP: entry?.COMP ?? null,
+    DV_eletric: entry?.DV_eletric ?? null,
+    anomaly_score,
+    is_anomaly,
+    zscore_score,
+    http_status: httpStatus,
+    latency_ms: typeof latencyMs === 'number' ? Math.round(latencyMs) : null,
+    error:
+      httpStatus >= 400 || httpStatus === 0
+        ? String((httpStatus === 422 ? metroIngestCounters.last_error : error) || metroIngestCounters.last_error || '').slice(0, 200)
+        : '',
+  });
+  if (metroIngestLog.length > MAX_INGEST_LOG) metroIngestLog.shift();
+}
+
+export function getMetroIngestStats(limit = 200) {
+  const n = Math.min(1000, Math.max(1, Number(limit) || 200));
+  const lastOkAgeSec = metroIngestCounters.last_success_at
+    ? Math.round((Date.now() - Date.parse(metroIngestCounters.last_success_at)) / 1000)
+    : null;
+  const active = output.get('metro')?.protocol === 'WP500 Ingest';
+  const health = metroIngestCounters.last_auth_fail
+    ? 'INGEST_AUTH_FAIL'
+    : active && lastOkAgeSec !== null && lastOkAgeSec > 10
+    ? 'INGEST_STALE'
+    : metroIngestCounters.rejected_422 > 0 && metroIngestCounters.last_error
+    ? 'INGEST_REJECTED_422'
+    : active
+    ? 'OK'
+    : 'IDLE';
+  return {
+    count: metroIngestLog.length,
+    accepted: metroIngestCounters.accepted,
+    rejected_422: metroIngestCounters.rejected_422,
+    auth_errors: metroIngestCounters.auth_errors,
+    other_errors: metroIngestCounters.other_errors,
+    avg_latency_ms: metroIngestCounters.latency_samples
+      ? Math.round(metroIngestCounters.total_latency_ms / metroIngestCounters.latency_samples)
+      : null,
+    last_anomaly_score: metroIngestCounters.last_anomaly_score,
+    last_is_anomaly: metroIngestCounters.last_is_anomaly,
+    last_zscore_score: metroIngestCounters.last_zscore_score,
+    alert_threshold: METRO_ALERT_THRESHOLD,
+    consecutive_anomalies: metroIngestCounters.consecutive_anomalies,
+    leak_01_open: metroIngestCounters.leak_01_open,
+    last_success_at: metroIngestCounters.last_success_at,
+    last_error: metroIngestCounters.last_error,
+    health,
+    rows: metroIngestLog.slice(-n),
+  };
+}
+
+export function getMetroIngestCsv() {
+  const cols = [
+    'timestamp_utc',
+    'scenario',
+    'leak_flow_m3_min',
+    'Reservoirs',
+    'TP2',
+    'H1',
+    'DV_pressure',
+    'Oil_temperature',
+    'Motor_current',
+    'COMP',
+    'DV_eletric',
+    'anomaly_score',
+    'is_anomaly',
+    'zscore_score',
+    'http_status',
+    'latency_ms',
+    'error',
+  ];
+  const cell = v => {
+    const s = String(v ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [cols.join(',')];
+  for (const r of metroIngestLog) lines.push(cols.map(c => cell(r[c])).join(','));
+  return lines.join('\n') + '\n';
+}
+
+export function clearMetroIngestLog() {
+  metroIngestLog.length = 0;
+  Object.assign(metroIngestCounters, {
+    accepted: 0,
+    rejected_422: 0,
+    auth_errors: 0,
+    other_errors: 0,
+    total_latency_ms: 0,
+    latency_samples: 0,
+    last_success_at: null,
+    last_error: null,
+    last_auth_fail: false,
+    last_anomaly_score: null,
+    last_is_anomaly: null,
+    last_zscore_score: null,
+    consecutive_anomalies: 0,
+    leak_01_open: false,
+  });
+  return { cleared: true };
+}
+
 let mqttSocket = null;
 let mqttReady = false;
 let mqttConnecting = false;
@@ -342,10 +540,34 @@ function sample(id, config) {
     return event;
   }
 
-  if ((id === 'solar' || id === 'metro') && !config.values?.length) {
+  if (id === 'metro' && !config.values?.length) {
+    const mt = metroTwin.step();
+    const param = config.parameter && mt[config.parameter] != null ? config.parameter : 'Reservoirs';
+    const event = {
+      instrument: 'metro',
+      asset_id: mt.asset_id,
+      parameter: param,
+      value: mt[param],
+      unit: config.unit || 'bar',
+      timestamp: mt.timestamp_utc,
+      timestamp_utc: mt.timestamp_utc,
+      sequence: mt.sequence,
+      scenario: mt.scenario,
+      scenario_name: mt.scenario_name,
+      operating_state: mt.operating_state,
+      leak_flow_m3_min: mt.leak_flow_m3_min,
+      duty_cycle: mt.duty_cycle,
+      ...metroTwin.toIngestSample(mt, false),
+      source: 'MetroPT-3 physics twin (1s/60s avg)',
+    };
+    config.latest = event;
+    return event;
+  }
+
+  if (id === 'solar' && !config.values?.length) {
     const state=physicsTwins[id].latest;
-    const parameter=state.channels[config.parameter]!=null?config.parameter:(id==='solar'?'AC power':'Reservoirs');
-    const event={instrument:id,parameter,value:state.channels[parameter],unit:state.units[parameter],timestamp:state.timestamp,sequence:config.index++,source:id==='solar'?'dataset-fitted engineering simulation':'engineering simulation · assumed equipment ratings',scenario:state.scenario,operating_state:state.operating_state,channels:state.channels,units:state.units,simulated_time:id==='solar'?state.simulated_hour:state.simulated_minute};
+    const parameter=state.channels[config.parameter]!=null?config.parameter:'AC power';
+    const event={instrument:id,parameter,value:state.channels[parameter],unit:state.units[parameter],timestamp:state.timestamp,sequence:config.index++,source:'dataset-fitted engineering simulation',scenario:state.scenario,operating_state:state.operating_state,channels:state.channels,units:state.units,simulated_time:state.simulated_hour};
     config.latest=event;return event;
   }
 
@@ -462,7 +684,53 @@ async function tick() {
         if (id === 'srp' && event.asset_id) publish(`mastertwinex/srp/${event.asset_id}/telemetry`, event);
       }
     }
-    if (config.protocol === 'WP500 Ingest' && (id === 'pjm' || id === 'esp' || id === 'srp')) {
+    if (config.protocol === 'WP500 Ingest' && id === 'metro') {
+      try {
+        const batchCount = Math.min(20, Math.max(1, Number(config.batchSize) || 10));
+        const generated = batchCount > 1 ? [event, ...metroTwin.generateBurst(batchCount - 1)] : [event];
+        const lastEntry = generated.at(-1);
+        const samples = generated.map(r => metroTwin.toIngestSample(r, config.includeAssetId));
+        const res = await postWp500Ingest({
+          deviceUrl: config.deviceUrl,
+          slotId: config.slotId,
+          token: config.token,
+          samples,
+          insecure: config.insecure,
+        });
+        const errText = res.status >= 400 ? res.body?.message || res.body?.detail || `HTTP ${res.status}` : null;
+        recordMetroIngestResult({
+          entry: lastEntry,
+          httpStatus: res.status,
+          reply: res.body,
+          latencyMs: res.latencyMs,
+          error: errText,
+        });
+        config.lastIngest = {
+          at: new Date().toISOString(),
+          status: res.status,
+          latencyMs: res.latencyMs,
+          reply: res.body,
+          error: errText,
+          batch: samples.length,
+        };
+        if (res.status === 401 || res.status === 403) {
+          registerDb.logActivity('AUTH_FAILED', `WP500 rejected bearer token for Metro (HTTP ${res.status}); stream stopped`, { status: res.status, deviceUrl: config.deviceUrl, slotId: config.slotId });
+          output.delete(id);
+        } else if (res.status === 429 || res.status >= 500) {
+          config.backoffSec = Math.min(15, (config.backoffSec || 0.5) * 2);
+          const waitSec = res.retryAfterSec ? Math.min(15, res.retryAfterSec) : config.backoffSec;
+          config.nextRetryAt = Date.now() + waitSec * 1000;
+        } else {
+          config.backoffSec = 0;
+          config.nextRetryAt = 0;
+        }
+      } catch (err) {
+        recordMetroIngestResult({ entry: event, httpStatus: 0, reply: null, latencyMs: null, error: err.message });
+        config.backoffSec = Math.min(15, (config.backoffSec || 0.5) * 2);
+        config.nextRetryAt = Date.now() + config.backoffSec * 1000;
+        config.lastIngest = { at: new Date().toISOString(), status: 0, latencyMs: null, reply: null, error: err.message };
+      }
+    } else if (config.protocol === 'WP500 Ingest' && (id === 'pjm' || id === 'esp' || id === 'srp')) {
       try {
         // Lane A strict minimal contract: {timestamp_utc, load_mw} for PJM, or {timestamp_utc, value} for multi-asset
         const ingestSample = id === 'pjm'
@@ -530,13 +798,16 @@ export function configureOutput(id, body) {
   if (useCalibratedTwin && body.scenario) {
     pjmTwin.setScenario(body.scenario);
   }
-  if((id==='solar'||id==='metro')&&body.scenario)setPhysicsScenario(id,body.scenario);
+  if (id === 'metro' && body.scenario && !values.length) {
+    metroTwin.setScenario(body.scenario);
+  }
+  if (id === 'solar' && body.scenario) setPhysicsScenario(id, body.scenario);
   const config = {
     protocol: body.protocol,
     values,
     useCalibratedTwin,
     wellId: body.wellId ? String(body.wellId).trim() : null,
-    parameter: String(body.parameter || (id === 'pjm' ? 'load_mw' : id === 'esp' ? 'flow_bpd' : id === 'srp' ? 'polished_rod_load_lbf' : 'value')).slice(0, 100),
+    parameter: String(body.parameter || (id === 'pjm' ? 'load_mw' : id === 'metro' ? 'Reservoirs' : id === 'esp' ? 'flow_bpd' : id === 'srp' ? 'polished_rod_load_lbf' : 'value')).slice(0, 100),
     unit: String(body.unit || units[id]).slice(0, 30),
     scenario: String(body.scenario || '').slice(0, 100),
     scenarioIndex: Number(body.scenarioIndex) || 0,
@@ -544,10 +815,11 @@ export function configureOutput(id, body) {
     latest: null,
     // WP500 Ingest settings (token held in memory only; never returned by API)
     deviceUrl: String(body.deviceUrl || '').trim(),
-    slotId: String(body.slotId || 'slot_pjm_aicx_wpio_test01_wor').trim(),
+    slotId: String(body.slotId || (id === 'metro' ? 'slot_apu_01_air_leak_detector' : 'slot_pjm_aicx_wpio_test01_wor')).trim(),
     token: String(body.token || '').trim(),
     insecure: body.insecure !== false,
     includeAssetId: Boolean(body.includeAssetId),
+    batchSize: id === 'metro' ? Math.min(20, Math.max(1, Number(body.batchSize) || 10)) : 1,
     backoffSec: 0,
     nextRetryAt: 0,
     lastIngest: null,
@@ -557,7 +829,8 @@ export function configureOutput(id, body) {
     if (!config.token && !process.env.AIC_INGEST_TOKEN) {
       throw Error('Ingest token is required (in memory or via AIC_INGEST_TOKEN env var).');
     }
-    ingestCounters.last_auth_fail = false;
+    if (id === 'metro') metroIngestCounters.last_auth_fail = false;
+    else ingestCounters.last_auth_fail = false;
   }
   output.set(id, config);
   sample(id, config);
@@ -594,6 +867,7 @@ export function getOutputStatus(id) {
     envTokenSet: Boolean(process.env.AIC_INGEST_TOKEN),
     deviceUrl: c.protocol === 'WP500 Ingest' ? c.deviceUrl : undefined,
     slotId: c.protocol === 'WP500 Ingest' ? c.slotId : undefined,
+    batchSize: c.protocol === 'WP500 Ingest' ? c.batchSize : undefined,
     lastIngest: c.lastIngest || undefined,
   };
 }

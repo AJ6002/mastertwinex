@@ -4,18 +4,23 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {
   clearIngestLog,
+  clearMetroIngestLog,
   configureOutput,
   getIngestCsv,
   getIngestStats,
+  getMetroIngestCsv,
+  getMetroIngestStats,
   getOutputStatus,
   getTelemetry,
   getPhysicsState,
   setPhysicsScenario,
   pjmTwin,
+  metroTwin,
   espTwin,
   srpTwin,
   postWp500Ingest,
   recordIngestResult,
+  recordMetroIngestResult,
   registerDb,
   startTcp,
   upgradeWebSocket,
@@ -234,10 +239,103 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, clearIngestLog());
   }
 
-  // WP500 Ingest warm-up burst (25 contiguous hours to clear PJM v3 lag_24 buffer)
+  // MetroPT-3 (APU-01) Physics Twin endpoints
+  if (url.pathname === '/api/metro/twin' && req.method === 'GET') {
+    return json(res, 200, metroTwin.getSummary());
+  }
+  if (url.pathname === '/api/metro/history' && req.method === 'GET') {
+    const n = Math.min(1440, Math.max(1, Number(url.searchParams.get('n') || 360)));
+    return json(res, 200, { rows: metroTwin.getHistory(n), scenario: metroTwin.getScenario() });
+  }
+  if (url.pathname === '/api/metro/step' && req.method === 'POST') {
+    try {
+      const body = await readJson(req);
+      const count = Math.min(1000, Math.max(1, Number(body.count) || 1));
+      const rows = metroTwin.generateBurst(count);
+      return json(res, 200, { rows, latest: rows.at(-1), scenario: metroTwin.getScenario() });
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+  }
+  if (url.pathname === '/api/metro/scenario' && req.method === 'POST') {
+    try {
+      const body = await readJson(req);
+      const scenario = metroTwin.setScenario(body.scenario);
+      return json(res, 200, { scenario });
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+  }
+  if (url.pathname === '/api/metro/reset' && req.method === 'POST') {
+    metroTwin.reset();
+    return json(res, 200, metroTwin.getSummary());
+  }
+  if (url.pathname === '/api/metro/export.jsonl' && req.method === 'GET') {
+    const n = Math.min(1440, Math.max(1, Number(url.searchParams.get('n') || 1000)));
+    res.writeHead(200, {
+      'content-type': 'application/x-ndjson; charset=utf-8',
+      'content-disposition': 'attachment; filename="metro_apu01_generated.jsonl"',
+      'cache-control': 'no-store',
+    });
+    return res.end(metroTwin.toJsonl(n));
+  }
+  if (url.pathname === '/api/metro/ingest-log' && req.method === 'GET') {
+    const rawLimit = url.searchParams.get('limit');
+    const limit = rawLimit === null ? 200 : Number(rawLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      return json(res, 400, { error: 'limit must be an integer between 1 and 1000.' });
+    }
+    return json(res, 200, getMetroIngestStats(limit));
+  }
+  if (url.pathname === '/api/metro/ingest-log.csv' && req.method === 'GET') {
+    res.writeHead(200, {
+      'content-type': 'text/csv; charset=utf-8',
+      'content-disposition': 'attachment; filename="metro_wp500_ingest_log.csv"',
+      'cache-control': 'no-store',
+    });
+    return res.end(getMetroIngestCsv());
+  }
+  if (url.pathname === '/api/metro/ingest-log/clear' && req.method === 'POST') {
+    return json(res, 200, clearMetroIngestLog());
+  }
+
+  // WP500 Ingest warm-up burst (PJM default 25 hrs; Metro default 360 min)
   if (url.pathname === '/api/wp500/send-warmup' && req.method === 'POST') {
     try {
       const body = await readJson(req);
+      const instrument = String(body.instrument || 'pjm').trim().toLowerCase();
+      if (instrument !== 'pjm' && instrument !== 'metro') {
+        return json(res, 400, { error: `Unsupported instrument for warm-up: ${instrument}` });
+      }
+      if (instrument === 'metro') {
+        const count = Math.min(1000, Math.max(1, Number(body.count) || 360));
+        const slotId = String(body.slotId || 'slot_apu_01_air_leak_detector').trim();
+        const generated = metroTwin.generateBurst(count);
+        const samples = generated.map(r => metroTwin.toIngestSample(r, Boolean(body.includeAssetId)));
+        const result = await postWp500Ingest({
+          deviceUrl: String(body.deviceUrl || '').trim(),
+          slotId,
+          token: body.token,
+          samples,
+          insecure: body.insecure !== false,
+        });
+        recordMetroIngestResult({
+          entry: generated.at(-1),
+          httpStatus: result.status,
+          reply: result.body,
+          latencyMs: result.latencyMs,
+          error: result.status >= 400 ? result.body?.message || result.body?.detail || `HTTP ${result.status}` : null,
+        });
+        return json(res, 200, {
+          instrument: 'metro',
+          sent: samples.length,
+          first_timestamp_utc: samples[0]?.timestamp_utc,
+          last_timestamp_utc: samples.at(-1)?.timestamp_utc,
+          latency_ms: result.latencyMs,
+          wp500_status: result.status,
+          wp500_reply: result.body,
+        });
+      }
       const count = Math.min(100, Math.max(1, Number(body.count) || 25));
       const generated = pjmTwin.generateBurst(count);
       const samples = generated.map(r => pjmTwin.toIngestSample(r, Boolean(body.includeAssetId)));

@@ -727,9 +727,281 @@ export function buildEspGgl(detail) {
   </svg>`;
 }
 
+function buildMetroIsometric(latest = null, meta = {}) {
+  const activeData = latest && typeof latest === 'object';
+  const resBar = activeData && typeof latest.Reservoirs === 'number' ? latest.Reservoirs : null;
+  const oilC = activeData && typeof latest.Oil_temperature === 'number' ? latest.Oil_temperature : null;
+  const curA = activeData && typeof latest.Motor_current === 'number' ? latest.Motor_current : null;
+  const dvP = activeData && typeof latest.DV_pressure === 'number' ? latest.DV_pressure : null;
+  const compVal = activeData && typeof latest.COMP === 'number' ? latest.COMP : null;
+  const dvEVal = activeData && typeof latest.DV_eletric === 'number' ? latest.DV_eletric : null;
+  const towersVal = activeData && typeof latest.Towers === 'number' ? latest.Towers : null;
+  const lpsVal = activeData && typeof latest.LPS === 'number' ? latest.LPS : 0;
+  const leakOpen = Boolean(meta?.leakOpen);
+
+  const isLoaded = activeData && (compVal !== null ? compVal < 0.9 : dvEVal !== null ? dvEVal > 0.1 : false);
+  const isSpinDown = activeData && !isLoaded && curA !== null && curA > 0.5;
+  const isOilCrit = oilC !== null && oilC >= 76.3;
+  const isOilWarn = !isOilCrit && oilC !== null && oilC >= 70.0;
+  const isLeakAlert = leakOpen || lpsVal > 0 || (dvP !== null && dvP > 1.2);
+  const isLeakWarn = !isLeakAlert && dvP !== null && dvP > 0.35;
+
+  const flowLine = isLeakAlert ? '#ef5350' : isLeakWarn ? '#f59e0b' : isLoaded ? '#5ce0d0' : '#64748b';
+  const flowDash = isLeakAlert ? '#ff8a80' : isLeakWarn ? '#fde68a' : '#99f6e4';
+  const oilStroke = isOilCrit ? '#ef5350' : isOilWarn ? '#f59e0b' : '#566f87';
+  const oilGlow = isOilCrit ? '#3b1518' : isOilWarn ? '#36270e' : '#1b2b3d';
+  const tankStroke = isLeakAlert ? '#ef5350' : isLeakWarn ? '#f59e0b' : '#5b7690';
+  const motorAccent = isLoaded ? '#5ce0d0' : isSpinDown ? '#f59e0b' : '#64748b';
+  const tower1Lit = towersVal === null || towersVal >= 0.5;
+  const tower2Lit = towersVal !== null && towersVal < 0.5;
+
+  // Isometric projection matching uploaded APU-01 orientation (left motor -> right cabinet)
+  const X0 = 36;
+  const Y0 = 268;
+  const DUX = 16.5;
+  const DUY = -4.2;
+  const DVX = 18.5;
+  const DVY = 8.4;
+  const P = (u, v, z = 0) => [
+    +(X0 + u * DUX + v * DVX).toFixed(1),
+    +(Y0 + u * DUY + v * DVY - z).toFixed(1),
+  ];
+  const poly = (pts, fill, stroke = '#3b5066', sw = 0.9, extra = '') =>
+    `<polygon points="${pts.map(a => a.join(',')).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"${extra}/>`;
+  const ln = (u1, v1, z1, u2, v2, z2, stroke = '#4f667e', sw = 1, extra = '') => {
+    const [x1, y1] = P(u1, v1, z1);
+    const [x2, y2] = P(u2, v2, z2);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"${extra}/>`;
+  };
+  const pipe = (pts3d, stroke, sw = 4.2, extra = '') => {
+    const d = pts3d
+      .map((p3, i) => {
+        const [x, y] = P(...p3);
+        return `${i ? 'L' : 'M'}${x} ${y}`;
+      })
+      .join(' ');
+    return `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
+  };
+  const box = (u1, v1, u2, v2, z0, z1, topC, leftC, rightC, stroke = '#465c73', sw = 0.85) =>
+    poly([P(u1, v1, z1), P(u2, v1, z1), P(u2, v2, z1), P(u1, v2, z1)], topC, stroke, sw) +
+    poly([P(u1, v2, z1), P(u2, v2, z1), P(u2, v2, z0), P(u1, v2, z0)], leftC, stroke, sw) +
+    poly([P(u2, v1, z1), P(u2, v2, z1), P(u2, v2, z0), P(u2, v1, z0)], rightC, stroke, sw);
+
+  const badge = (x, y, label, border, bg, text) => {
+    const w = Math.max(88, Math.round(label.length * 5.8 + 18));
+    return `<g class="pjm-iso-badge"><rect x="${x}" y="${y}" width="${w}" height="21" rx="4" fill="${bg}" stroke="${border}" stroke-width="1"/><text x="${x + w / 2}" y="${y + 14}" text-anchor="middle" fill="${text}" font-size="9.5" font-weight="600" font-family="DM Sans,Arial,sans-serif">${label}</text></g>`;
+  };
+
+  // Vertical cylinder helper (dryer towers, air filter, FRL bowls)
+  const vCyl = (cu, cv, rx, ry, z0, z1, bodyC, hiC, topC, stroke = '#556e87') => {
+    const [bx, by] = P(cu, cv, z0);
+    const [tx, ty] = P(cu, cv, z1);
+    return (
+      `<path d="M${bx - rx} ${by} L${tx - rx} ${ty} A${rx} ${ry} 0 0 1 ${tx + rx} ${ty} L${bx + rx} ${by} A${rx} ${ry} 0 0 1 ${bx - rx} ${by} Z" fill="${bodyC}" stroke="${stroke}" stroke-width="0.95"/>` +
+      `<path d="M${tx - rx * 0.55} ${ty + ry * 0.3} L${bx - rx * 0.55} ${by + ry * 0.2}" stroke="${hiC}" stroke-width="2.2" opacity="0.45" stroke-linecap="round"/>` +
+      `<ellipse cx="${tx}" cy="${ty}" rx="${rx}" ry="${ry}" fill="${topC}" stroke="${stroke}" stroke-width="0.95"/>`
+    );
+  };
+
+  // 1. Isometric base plate + grid + rubber anti-vibration mounts
+  const U = 26.5;
+  const V = 9.2;
+  let slab = '';
+  slab += poly([P(0, V, 0), P(U, V, 0), P(U, V, -6), P(0, V, -6)], '#0f1826', '#28394e', 1);
+  slab += poly([P(U, 0, 0), P(U, V, 0), P(U, V, -6), P(U, 0, -6)], '#0b131f', '#28394e', 1);
+  slab += poly([P(0, 0, 0), P(U, 0, 0), P(U, V, 0), P(0, V, 0)], '#132033', '#364d66', 1.1);
+  for (let i = 1; i < U; i += 2) slab += ln(i, 0, 0, i, V, 0, '#1e3046', 0.5);
+  for (let j = 1; j < V; j += 2) slab += ln(0, j, 0, U, j, 0, '#1e3046', 0.5);
+
+  // Corner mounting holes
+  for (const [hu, hv] of [[0.8, 0.8], [0.8, V - 0.8], [U - 0.8, 0.8], [U - 0.8, V - 0.8]]) {
+    const [hx, hy] = P(hu, hv, 0);
+    slab += `<ellipse cx="${hx}" cy="${hy}" rx="3" ry="1.4" fill="#09101a" stroke="#3b5066" stroke-width="0.7"/>`;
+  }
+
+  // Rubber anti-vibration isolator feet
+  let skid = '';
+  const foot = (u, v) => {
+    skid += box(u - 0.7, v - 0.7, u + 0.7, v + 0.7, 0, 4, '#2a394b', '#1c2736', '#141d2a', '#465c73', 0.7);
+    const [cx, cy] = P(u, v, 8);
+    skid += `<ellipse cx="${cx}" cy="${cy + 3}" rx="10" ry="4.5" fill="#18212e" stroke="#475569" stroke-width="0.8"/>`;
+    skid += `<path d="M${cx - 10} ${cy + 3} L${cx - 10} ${cy - 2} A10 4.5 0 0 1 ${cx + 10} ${cy - 2} L${cx + 10} ${cy + 3}" fill="#1f2937" stroke="#526071" stroke-width="0.8"/>`;
+    skid += `<ellipse cx="${cx}" cy="${cy - 2}" rx="10" ry="4.5" fill="#2d3b4e" stroke="#64748b" stroke-width="0.8"/>`;
+    skid += box(u - 0.45, v - 0.45, u + 0.45, v + 0.45, 9, 21, '#3b4e64', '#263648', '#1b2838', '#526a82', 0.8);
+  };
+  for (const [fu, fv] of [[3.0, 2.2], [3.0, 7.2], [11.0, 7.2], [11.5, 2.2], [23.2, 7.2], [23.2, 2.2]]) {
+    foot(fu, fv);
+  }
+
+  // Main skid frame rails
+  skid += box(2.4, 1.8, 23.8, 2.6, 20, 27, '#394d63', '#253547', '#1a2636', '#536b84', 0.85);
+  skid += box(2.4, 6.8, 23.8, 7.6, 20, 27, '#3e536b', '#27384c', '#1c2a3b', '#58718c', 0.85);
+  skid += box(2.4, 2.6, 3.4, 6.8, 20, 27, '#35485e', '#243345', '#192534', '#4f6780', 0.8);
+  skid += box(10.5, 2.6, 11.4, 6.8, 20, 27, '#35485e', '#243345', '#192534', '#4f6780', 0.8);
+  skid += box(18.0, 2.6, 18.8, 6.8, 20, 27, '#35485e', '#243345', '#192534', '#4f6780', 0.8);
+
+  // Subtle shadow under skid
+  const shadows = poly([P(2.0, 2.4, 0), P(24.0, 2.4, 0), P(24.6, 8.2, 0), P(2.5, 8.2, 0)], '#060c14', 'none', 0, ' opacity="0.55"');
+
+  // 2. Electric drive motor (left, horizontal along u)
+  let motor = '';
+  // Motor feet
+  motor += box(3.0, 3.0, 4.0, 6.4, 27, 32, '#34475d', '#223142', '#182433', '#506780', 0.75);
+  motor += box(6.0, 3.0, 7.0, 6.4, 27, 32, '#34475d', '#223142', '#182433', '#506780', 0.75);
+  // Motor body (tilted horizontal capsule along U)
+  const [m1x, m1y] = P(2.1, 4.8, 52);
+  const [m2x, m2y] = P(7.2, 4.8, 52);
+  motor += `<path d="M${m1x - 10} ${m1y - 26} L${m2x} ${m2y - 28} A14 27 0 0 1 ${m2x} ${m2y + 26} L${m1x - 10} ${m1y + 28} A14 27 0 0 1 ${m1x - 10} ${m1y - 26} Z" fill="#2c3e52" stroke="${motorAccent}" stroke-width="${isLoaded ? 1.5 : 1.1}"/>`;
+  // Cooling fins along motor barrel
+  for (let f = -18; f <= 18; f += 6) {
+    motor += `<line x1="${m1x + 8}" y1="${m1y + f}" x2="${m2x - 4}" y2="${m2y + f}" stroke="#5c7690" stroke-width="1.35"/>`;
+  }
+  // Rear fan cover grille
+  motor += `<ellipse cx="${m1x - 10}" cy="${m1y + 1}" rx="15" ry="26" fill="#213144" stroke="#5b7590" stroke-width="1.1"/>`;
+  for (let gy = -14; gy <= 14; gy += 7) {
+    motor += `<line x1="${m1x - 20}" y1="${m1y + gy}" x2="${m1x}" y2="${m1y + gy}" stroke="#101a27" stroke-width="2.1"/>`;
+  }
+  // Top terminal junction box
+  motor += box(3.6, 3.8, 5.4, 5.6, 75, 88, '#415770', '#2c3e52', '#1f2e40', '#647f99', 0.85);
+  // Coupling bell housing
+  motor += box(7.0, 3.6, 8.2, 5.9, 34, 65, '#35485f', '#243345', '#1a2636', '#566f87', 0.85);
+  // Flex cable arcing from motor terminal box behind compressor
+  const [mc1x, mc1y] = P(4.9, 3.8, 82);
+  const [mc2x, mc2y] = P(8.2, 2.8, 72);
+  motor += `<path d="M${mc1x} ${mc1y} Q${(mc1x + mc2x) / 2 - 4} ${Math.min(mc1y, mc2y) - 22} ${mc2x} ${mc2y}" fill="none" stroke="#475569" stroke-width="3.6" stroke-dasharray="3,2"/>`;
+
+  // 3. V-twin compressor block + bolted crankcase + intake filter drum
+  let comp = '';
+  comp += box(8.3, 3.1, 11.4, 6.2, 27, 56, '#394f66', '#25364a', '#1b2838', isLoaded ? '#5ce0d0' : '#58728c', isLoaded ? 1.4 : 0.95);
+  // Angled left & right V-twin cylinders
+  comp += box(7.9, 3.4, 9.3, 5.3, 56, 84, '#415872', '#2b3e52', '#1e2e40', '#607a94', 0.85);
+  comp += box(9.7, 3.4, 11.1, 5.3, 56, 86, '#415872', '#2b3e52', '#1e2e40', '#607a94', 0.85);
+  // Cylinder cooling ribs
+  for (const z of [62, 68, 74, 80]) {
+    comp += ln(7.9, 5.32, z, 9.3, 5.32, z, '#7390ab', 1.2);
+    comp += ln(9.7, 5.32, z, 11.1, 5.32, z, '#7390ab', 1.2);
+  }
+  // Intake air filter drum above left cylinder
+  comp += pipe([[8.5, 4.3, 84], [8.5, 4.3, 102]], '#64748b', 3.4);
+  comp += vCyl(8.5, 4.3, 12, 5.5, 102, 126, '#2f4155', '#94a3b8', '#485f78', '#6a86a0');
+  // Filter pleats
+  const [fx, fy] = P(8.5, 4.3, 102);
+  for (let i = -9; i <= 9; i += 3) {
+    comp += `<line x1="${fx + i}" y1="${fy}" x2="${fx + i}" y2="${fy - 23}" stroke="#162231" stroke-width="0.9"/>`;
+  }
+  // Circular bolted crankcase inspection cover
+  const [kx, ky] = P(10.0, 6.22, 42);
+  comp += `<circle cx="${kx}" cy="${ky}" r="14" fill="#213144" stroke="#64809b" stroke-width="1.2"/>`;
+  for (let a = 0; a < 8; a++) {
+    const ang = (a / 8) * Math.PI * 2;
+    comp += `<circle cx="${(kx + Math.cos(ang) * 10.5).toFixed(1)}" cy="${(ky + Math.sin(ang) * 10.5).toFixed(1)}" r="1.3" fill="#94a3b8"/>`;
+  }
+
+  // 4. Finned air cooler / aftercooler radiator on twin stanchions (center-back)
+  let cooler = '';
+  cooler += box(11.4, 2.5, 12.1, 3.2, 27, 82, '#34475d', '#223142', '#182433', '#506780', 0.8);
+  cooler += box(14.5, 2.5, 15.2, 3.2, 27, 82, '#34475d', '#223142', '#182433', '#506780', 0.8);
+  cooler += box(11.2, 2.3, 15.4, 3.3, 74, 134, '#3e536b', oilGlow, '#1c2b3d', oilStroke, isOilCrit || isOilWarn ? 1.8 : 1.1);
+  // Dense radiator louvers
+  for (let z = 80; z <= 128; z += 5) {
+    cooler += ln(11.45, 3.32, z, 15.15, 3.32, z, isOilCrit ? '#ef5350' : isOilWarn ? '#f59e0b' : '#58728c', 1.0);
+  }
+
+  // 5. Dual desiccant dryer towers (center-right)
+  let towers = '';
+  const t1Fill = tower1Lit ? '#2f4961' : '#25374a';
+  const t2Fill = tower2Lit ? '#2f4961' : '#25374a';
+  const t1Edge = tower1Lit && isLoaded ? '#5ce0d0' : '#5f7a96';
+  const t2Edge = tower2Lit && isLoaded ? '#5ce0d0' : '#5f7a96';
+  // Top & bottom manifold blocks
+  towers += box(15.6, 3.0, 19.2, 4.4, 114, 124, '#415872', '#2c3f54', '#1f2e40', '#647f99', 0.85);
+  towers += box(15.6, 3.0, 19.2, 4.4, 48, 56, '#394f66', '#25364a', '#1b2838', '#58728c', 0.8);
+  towers += vCyl(16.4, 3.7, 13, 6, 56, 114, t1Fill, '#cbd5e1', '#4b6580', t1Edge);
+  towers += vCyl(18.4, 3.7, 13, 6, 56, 114, t2Fill, '#cbd5e1', '#4b6580', t2Edge);
+
+  // 6. FRL filter/regulator assembly with dual bowls (right-center)
+  let frl = '';
+  frl += box(19.9, 3.5, 22.4, 4.5, 92, 103, '#415872', '#2c3f54', '#1f2e40', '#647f99', 0.85);
+  frl += vCyl(20.6, 4.0, 6.5, 3, 103, 116, '#273a4e', '#94a3b8', '#3c5269', '#5e7891');
+  frl += vCyl(20.5, 4.0, 7, 3.2, 66, 92, '#1f3347', '#7dd3fc', '#334d66', '#56728c');
+  frl += vCyl(21.8, 4.0, 7, 3.2, 66, 92, '#1f3347', '#7dd3fc', '#334d66', '#56728c');
+
+  // 7. Control cabinet (far-right)
+  let cab = '';
+  cab += box(22.9, 2.0, 25.8, 4.8, 72, 148, '#3b5066', '#27394d', '#1c2a3b', '#5e7994', 1.0);
+  // Door seam + lock + hinges
+  cab += poly([P(23.1, 4.82, 76), P(25.6, 4.82, 76), P(25.6, 4.82, 144), P(23.1, 4.82, 144)], 'none', '#516a84', 0.7);
+  cab += box(25.1, 4.8, 25.4, 4.95, 105, 114, '#64748b', '#475569', '#334155', '#94a3b8', 0.6);
+  // Conduit flex hoses going down to skid
+  const [cb1x, cb1y] = P(23.8, 3.6, 72);
+  const [cb2x, cb2y] = P(20.0, 4.8, 36);
+  cab += `<path d="M${cb1x} ${cb1y} C${cb1x - 4} ${cb1y + 34}, ${cb2x + 30} ${cb2y + 4}, ${cb2x} ${cb2y}" fill="none" stroke="#475569" stroke-width="3.2" stroke-dasharray="3,2"/>`;
+  cab += `<path d="M${cb1x + 9} ${cb1y} C${cb1x + 5} ${cb1y + 38}, ${cb2x + 34} ${cb2y + 10}, ${cb2x + 6} ${cb2y + 5}" fill="none" stroke="#334155" stroke-width="2.6" stroke-dasharray="3,2"/>`;
+
+  // 8. Horizontal air reservoir tank on twin saddles (front-right)
+  let tank = '';
+  // Saddles
+  tank += box(17.7, 5.2, 18.4, 7.2, 27, 46, '#35485e', '#243345', '#192534', '#4f6780', 0.8);
+  tank += box(21.4, 5.2, 22.1, 7.2, 27, 46, '#35485e', '#243345', '#192534', '#4f6780', 0.8);
+  // Horizontal tank capsule
+  const [t1x, t1y] = P(16.6, 6.2, 54);
+  const [t2x, t2y] = P(22.9, 6.2, 54);
+  tank += `<path d="M${t1x} ${t1y - 24} L${t2x} ${t2y - 24} A13 24 0 0 1 ${t2x} ${t2y + 24} L${t1x} ${t1y + 24} A13 24 0 0 1 ${t1x} ${t1y - 24} Z" fill="${isLeakAlert ? '#33171b' : '#2c3f54'}" stroke="${tankStroke}" stroke-width="${isLeakAlert || isLeakWarn ? 1.8 : 1.15}"/>`;
+  tank += `<path d="M${t1x + 8} ${t1y - 13} L${t2x - 8} ${t2y - 13}" stroke="#94a3b8" stroke-width="2.2" opacity="0.32" stroke-linecap="round"/>`;
+  tank += `<ellipse cx="${t1x}" cy="${t1y}" rx="12" ry="24" fill="${isLeakAlert ? '#2b1216' : '#233447'}" stroke="${tankStroke}" stroke-width="1"/>`;
+  // Top fitting + bottom drain valve elbow
+  tank += box(19.6, 5.8, 20.3, 6.5, 76, 86, '#64748b', '#475569', '#334155', '#94a3b8', 0.7);
+  tank += pipe([[20.2, 6.2, 31], [20.2, 6.6, 20], [20.9, 7.0, 17]], isLeakAlert ? '#ef5350' : isLeakWarn ? '#f59e0b' : '#64748b', 3.2);
+
+  // 9. Interconnecting pneumatic pipes (+ animated dashes when loaded)
+  const flowCls = isLoaded ? ' class="pjm-power-flow"' : '';
+  const pipes = [
+    [[10.4, 4.3, 86], [10.4, 4.3, 114], [11.3, 2.9, 118]], // Compressor head -> Cooler in
+    [[15.4, 2.9, 122], [17.4, 2.9, 134], [17.4, 3.7, 124]], // Cooler out -> Dryer manifold
+    [[16.4, 3.7, 48], [16.4, 6.2, 48], [16.2, 6.2, 54]], // Dryer -> Tank inlet
+    [[19.2, 3.7, 118], [20.2, 3.7, 118], [20.2, 4.0, 102]], // Dryer -> FRL
+    [[22.4, 4.0, 97], [22.9, 4.0, 97]], // FRL -> Cabinet / outlet
+  ];
+  let pipeSvg = '';
+  for (const pts3d of pipes) {
+    pipeSvg += pipe(pts3d, flowLine, 4.0);
+    if (isLoaded) pipeSvg += pipe(pts3d, flowDash, 1.8, flowCls);
+  }
+
+  // 10. Three concise ISA-101 callout badges with leader lines
+  const motorLabel = activeData
+    ? `${isLoaded ? 'LOADED' : isSpinDown ? 'SPIN-DN' : 'IDLE'} · ${curA !== null ? curA.toFixed(1) + ' A' : '—'}`
+    : 'MOTOR · COMP';
+  const oilLabel = oilC !== null ? `OIL ${oilC.toFixed(1)} °C` : 'OIL COOLER';
+  const tankLabel = leakOpen
+    ? `LEAK-01 · ${resBar !== null ? resBar.toFixed(2) + ' bar' : 'ALERT'}`
+    : lpsVal > 0
+    ? `LPS · ${resBar !== null ? resBar.toFixed(2) + ' bar' : 'LOW'}`
+    : resBar !== null
+    ? `TANK ${resBar.toFixed(2)} bar`
+    : 'RESERVOIR · DV';
+
+  const bMotor = badge(28, 12, motorLabel, isLoaded ? '#2fae9f' : '#475569', isLoaded ? '#12383c' : '#162235', isLoaded ? '#99f6e4' : '#e2e8f0');
+  const bOil = badge(250, 12, oilLabel, isOilCrit ? '#c62828' : isOilWarn ? '#b45309' : '#475569', isOilCrit ? '#3b1518' : isOilWarn ? '#36270e' : '#162235', isOilCrit ? '#ffebee' : isOilWarn ? '#fef3c7' : '#e2e8f0');
+  const bTank = badge(486, 12, tankLabel, isLeakAlert ? '#c62828' : isLeakWarn ? '#b45309' : '#475569', isLeakAlert ? '#3b1518' : isLeakWarn ? '#36270e' : '#162235', isLeakAlert ? '#ffebee' : isLeakWarn ? '#fef3c7' : '#e2e8f0');
+
+  const [pxM, pyM] = P(8.5, 4.3, 126);
+  const [pxO, pyO] = P(13.3, 2.8, 134);
+  const [pxT, pyT] = P(19.9, 6.2, 86);
+  const leaders =
+    `<line x1="90" y1="33" x2="${pxM}" y2="${pyM}" stroke="#475569" stroke-width="0.9" stroke-dasharray="2,2"/>` +
+    `<line x1="305" y1="33" x2="${pxO}" y2="${pyO}" stroke="${oilStroke}" stroke-width="0.9" stroke-dasharray="2,2"/>` +
+    `<line x1="542" y1="33" x2="${pxT}" y2="${pyT}" stroke="${tankStroke}" stroke-width="0.9" stroke-dasharray="2,2"/>`;
+
+  return `<svg class="machine-diagram pjm-iso-svg" viewBox="0 0 680 362" role="img" aria-label="MetroPT-3 APU-01 isometric compressor diagram: Motor, V-Twin Compressor, Air Cooler, Dual Dryer Towers, FRL, Air Reservoir Tank, and Control Cabinet" xmlns="http://www.w3.org/2000/svg">${slab}${shadows}${skid}${pipeSvg}${cooler}${towers}${frl}${cab}${motor}${comp}${tank}${leaders}${bMotor}${bOil}${bTank}</svg>`;
+}
+
 export function instrumentGraphic(id, value = null, meta = {}) {
   if (id === 'pjm') {
     return buildPjmIsometric(value, meta);
+  }
+  if (id === 'metro') {
+    return buildMetroIsometric(value, meta);
   }
   if (id === 'srp') {
     return shell(
@@ -771,7 +1043,5 @@ export function instrumentGraphic(id, value = null, meta = {}) {
       `<g><circle cx="434" cy="42" r="19" fill="#f6ca71"/><circle cx="434" cy="42" r="32" fill="#f6ca71" opacity=".12"/><path d="M434 3v11m0 56v12m-40-40h11m58 0h11m-68-28 8 8m42 42 8 8m0-58-8 8m-42 42-8 8" stroke="#f6ca71" stroke-width="2"/></g><path d="M48 190h425" stroke="#516d7f" stroke-width="3"/><g transform="translate(45 76) skewX(-12)"><rect x="0" y="0" width="138" height="85" rx="3" fill="#183d55" stroke="#83b6c4" stroke-width="3"/><rect x="150" y="0" width="138" height="85" rx="3" fill="#183d55" stroke="#83b6c4" stroke-width="3"/><path d="M46 0v85m46-85v85M0 28h138M0 56h138M196 0v85m46-85v85m-92-57h138m-138 28h138" stroke="#55a9bd" stroke-width="2"/></g><path d="M107 163v27m133-27v27m-88-27v27m135-27v27" stroke="#728c9b" stroke-width="5"/><rect x="371" y="113" width="62" height="67" rx="6" fill="url(#metal)" stroke="#8baab8" stroke-width="2"/><rect x="383" y="129" width="37" height="17" rx="2" fill="#1d6a6b"/><path d="M395 154h14" stroke="#7de9d8" stroke-width="3"/>${point(270, 95, 'Irradiance', 190, 19)}${point(403, 138, 'Inverter', 351, 42)}${point(70, 129, 'Temperature', 14, 35)}`
     );
   }
-  return shell(
-    `<path d="M45 193h430" stroke="#4f7182" stroke-width="3"/><g fill="url(#metal)" stroke="#819eab" stroke-width="2"><rect x="72" y="98" width="135" height="85" rx="10"/><rect x="218" y="113" width="127" height="70" rx="13"/><circle cx="142" cy="140" r="36"/><circle cx="278" cy="148" r="28"/><rect x="352" y="75" width="70" height="108" rx="10"/><rect x="64" y="183" width="370" height="12" rx="3"/></g><circle cx="142" cy="140" r="22" fill="#183b4a" stroke="#59bcb6" stroke-width="3"/><path d="M142 118v44m-22-22h44m-38-16 32 32m0-32-32 32" stroke="#5abcb6" stroke-width="3"/><circle cx="278" cy="148" r="17" fill="#173e4c" stroke="#61aab0" stroke-width="3"/><path d="M207 130h12m126 5h24M384 75V55h57v55" fill="none" stroke="#7faab6" stroke-width="7"/><path d="M441 110h30v43h-49" fill="none" stroke="#7faab6" stroke-width="7"/><rect x="365" y="93" width="42" height="28" rx="3" fill="#164a55"/><path d="M372 108h28" stroke="#67dfce" stroke-width="3"/>${point(399, 80, 'Air pressure', 328, 20)}${point(142, 140, 'Motor current', 24, 31)}${point(277, 148, 'Oil temp', 219, 28)}`
-  );
+  return buildMetroIsometric(value, meta);
 }
